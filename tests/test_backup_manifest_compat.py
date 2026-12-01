@@ -13,6 +13,16 @@ MIGRATION = "recovery/003-service-uploads.sql"
 
 
 class MigrationCompatibilityTests(unittest.TestCase):
+    def test_new_telegram_tables_require_exact_schema_recovery_and_stay_optional_for_old_archives(self):
+        manifest, _ = fixture()
+        for table, filename in (("telegram_config", "004-telegram-console.sql"), ("telegram_egress_identities", "005-telegram-egress.sql")):
+            with self.subTest(table=table):
+                current = {**manifest, "counts": {**manifest["counts"], table: 0}, "files": dict(manifest["files"])}
+                with self.assertRaises(common.Failure):
+                    common.validate_manifest(current)
+                current["files"]["recovery/" + filename] = {"size": 1, "sha256": "a" * 64}
+                self.assertEqual(common.validate_manifest(current), current)
+
     def test_existing_snapshot_without_uploads_or_003_still_valid(self):
         manifest, data = fixture()
         self.assertNotIn("service_uploads", manifest["counts"])

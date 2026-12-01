@@ -154,6 +154,11 @@ def retention_sql(apply=False, batch=1000, expected_database=None):
         else:
             sql += f'WITH removed AS ({selected}) '
         sql += f"SELECT json_build_object('table', '{table}', 'count', COUNT(*)) FROM removed;\n"
+    # Optional additive feature: old deployments remain usable before004.
+    sql += "SELECT to_regclass('public.telegram_capabilities') IS NOT NULL AS telegram_ready\n\\gset\n\\if :telegram_ready\n"
+    sql += "SELECT json_build_object('policy', 'telegram');\n"
+    sql += f"SELECT json_build_object('table', key, 'count', value) FROM jsonb_each(skm_telegram_cleanup({'true' if apply else 'false'},{min(batch, 1000)}));\n"
+    sql += "\\else\nSELECT json_build_object('policy', 'legacy');\n\\endif\n"
     selected = f"SELECT id FROM contact_requests WHERE diagnostic_at < CURRENT_TIMESTAMP - INTERVAL '30 days' ORDER BY id LIMIT {batch}"
     if apply:
         sql += f"WITH cleared AS (UPDATE contact_requests SET diagnostic_ip_hash = NULL, diagnostic_agent = NULL, diagnostic_at = NULL WHERE id IN ({selected}) RETURNING 1) "
@@ -165,6 +170,45 @@ def retention_sql(apply=False, batch=1000, expected_database=None):
     return sql + ("COMMIT;\n" if apply else "ROLLBACK;\n")
 
 
+def retention_counts(output):
+    legacy = {"otp_codes", "admin_sessions", "admin_security_events", "admin_totp_state", "contact_diagnostics"}
+    telegram = {"telegram_capabilities", "telegram_launches", "telegram_mini_sessions", "telegram_updates",
+                "telegram_provision_grants", "telegram_bootstrap", "telegram_auth_challenges", "telegram_outbox", "totp_consumptions"}
+
+    def unique_object(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate retention evidence key")
+            value[key] = item
+        return value
+
+    policy = None
+    counts = {}
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line, object_pairs_hook=unique_object)
+        if not isinstance(row, dict):
+            raise ValueError("invalid retention evidence")
+        if set(row) == {"policy"}:
+            if policy is not None or row["policy"] not in ("legacy", "telegram"):
+                raise ValueError("invalid retention policy evidence")
+            policy = row["policy"]
+        elif set(row) == {"table", "count"}:
+            name, count = row["table"], row["count"]
+            if (not isinstance(name, str) or name not in legacy | telegram or name in counts
+                    or type(count) is not int or not 0 <= count <= 1000):
+                raise ValueError("invalid retention counter evidence")
+            counts[name] = count
+        else:
+            raise ValueError("invalid retention evidence schema")
+    expected = legacy | telegram if policy == "telegram" else legacy
+    if policy is None or set(counts) != expected:
+        raise ValueError("retention count evidence incomplete")
+    return counts
+
+
 def run_retention(expected_database, apply=False, max_batches=4, time_budget=120):
     if not 1 <= max_batches <= 4 or not 0 < time_budget <= 120:
         raise ValueError("invalid bounded retention budget")
@@ -174,13 +218,11 @@ def run_retention(expected_database, apply=False, max_batches=4, time_budget=120
     backlog = False
     while True:
         output = query(retention_sql(apply, expected_database=expected_database))
-        rows = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
-        if len(rows) != 5:
-            raise ValueError("retention count evidence incomplete")
+        counts = retention_counts(output)
         batches += 1
-        for row in rows:
-            totals[row["table"]] = totals.get(row["table"], 0) + row["count"]
-        backlog = any(row["count"] >= 1000 for row in rows)
+        for name, count in counts.items():
+            totals[name] = totals.get(name, 0) + count
+        backlog = any(count >= 1000 for count in counts.values())
         if not apply or not backlog or batches >= max_batches or time.monotonic() - started >= time_budget:
             return {"applied": apply, "counts": totals, "batches": batches, "backlogPossible": backlog}
 

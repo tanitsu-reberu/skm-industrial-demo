@@ -74,6 +74,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const requestHeaders = await headers();
+  const miniShell = requestHeaders.get("x-skm-shell") === "telegram";
   return (
     <html lang="ru" className="dark">
       <head>
@@ -85,14 +87,14 @@ export default async function RootLayout({
         className={`${manrope.variable} font-sans antialiased`}
         style={{ backgroundColor: "#0a0a0a", color: "#ffffff" }}
       >
-        <div className="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+        {miniShell ? children : <><div className="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           <Header />
           {children}
           <SiteFooter />
         </div>
         <MobileBottomNav />
         <ServiceWorkerRegistrar />
-        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={organizationJsonLd()} /></>}
       </body>
     </html>
   );

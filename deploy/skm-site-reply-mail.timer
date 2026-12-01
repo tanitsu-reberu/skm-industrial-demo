@@ -1,0 +1,9 @@
+[Unit]
+Description=SKM Telegram reply-mail timer
+[Timer]
+OnBootSec=60
+OnUnitInactiveSec=30
+RandomizedDelaySec=5
+Persistent=false
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=SKM Telegram imap-sync isolated worker
+After=postgresql.service network-online.target
+[Service]
+Type=oneshot
+User=skm_site_imap
+Group=skm_site_imap
+WorkingDirectory=/opt/skm-site-telegram-mail
+ExecStart=/opt/skm-site-telegram-mail/venv/bin/python -I /opt/skm-site-telegram-mail/contact-imap-sync.py
+Environment=SKM_TELEGRAM_MAIL_ENABLED=false
+LoadCredential=imap-password:/etc/skm-site-telegram-mail/imap-password
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStartSec=120
+MemoryMax=128M
+TasksMax=16

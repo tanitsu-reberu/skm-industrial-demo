@@ -16,6 +16,7 @@ export const ALLOWED = Object.freeze([
   ...REQUIRED, "ADMIN_EMAIL", "ADMIN_EMAILS", "SKM_DB_JUMP_PORT", "NEXT_PUBLIC_SITE_URL",
   "NEXT_PUBLIC_CONTACT_REQUESTS_ENABLED", "SKM_CONSENT_SOURCE_UTC_VERIFIED",
   "SKM_WEB_BIND_HOST", "PORT", "NODE_ENV",
+  "SKM_TELEGRAM_ROOT_KEY", "SKM_TELEGRAM_ROOT_QUALIFIED",
 ]);
 
 export const SOURCE_VERSION = "tanitsu-maintained-source-v1";
@@ -136,6 +137,19 @@ export function seal(environment, publicSpki, verification, now = new Date()) {
   for (const name of REQUIRED) {
     if (typeof environment[name] !== "string" || !environment[name].trim()) throw new Error("missing_environment");
   }
+  const telegramRoot = environment.SKM_TELEGRAM_ROOT_KEY;
+  const hasTelegramRoot = Object.hasOwn(environment, "SKM_TELEGRAM_ROOT_KEY");
+  const qualification = environment.SKM_TELEGRAM_ROOT_QUALIFIED;
+  if (qualification !== undefined && !["true", "false"].includes(qualification)) throw new Error("invalid_telegram_recovery");
+  if (hasTelegramRoot) {
+    if (typeof telegramRoot !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(telegramRoot)) throw new Error("invalid_telegram_recovery");
+    const bytes = Buffer.from(telegramRoot, "base64url");
+    try { if (bytes.length !== 32 || bytes.toString("base64url") !== telegramRoot) throw new Error("invalid_telegram_recovery"); }
+    finally { bytes.fill(0); }
+  }
+  if ((qualification === "true" || environment.SKM_TELEGRAM_ENABLED === "true" || verification.telegramConfigured === true) && !hasTelegramRoot) {
+    throw new Error("missing_telegram_recovery");
+  }
   const values = Object.fromEntries(ALLOWED.filter(name => Object.hasOwn(environment, name))
     .map(name => [name, environment[name]]));
   if (Object.values(values).some(value => typeof value !== "string" || value.length > 32768)) {
@@ -172,6 +186,23 @@ export function seal(environment, publicSpki, verification, now = new Date()) {
   }
 }
 
+export async function readTelegramRecoveryState(client) {
+  const { rows: [tables] } = await client.query("SELECT to_regclass('public.telegram_config') IS NOT NULL AS config, to_regclass('public.telegram_egress_identities') IS NOT NULL AS egress");
+  if (typeof tables?.config !== "boolean" || typeof tables?.egress !== "boolean") throw new Error("invalid_telegram_inventory");
+  let configured = false;
+  if (tables.config) {
+    const { rows: [state] } = await client.query("SELECT EXISTS(SELECT 1 FROM public.telegram_config WHERE envelope IS NOT NULL OR token_generation>0 OR verified OR enabled) AS configured");
+    if (typeof state?.configured !== "boolean") throw new Error("invalid_telegram_inventory");
+    configured = state.configured;
+  }
+  if (tables.egress) {
+    const { rows: [state] } = await client.query("SELECT EXISTS(SELECT 1 FROM public.telegram_egress_identities) AS configured");
+    if (typeof state?.configured !== "boolean") throw new Error("invalid_telegram_inventory");
+    configured ||= state.configured;
+  }
+  return configured;
+}
+
 export async function store(client, sealed) {
   await client.query("BEGIN");
   try {
@@ -194,7 +225,7 @@ async function main() {
   if (options.digestOnly) { console.log(JSON.stringify(sourceDigest(root))); return; }
   const verification = verifySource(root, options);
   const { release, sourceDigest: digest, releaseVerification } = verification;
-  const sealed = seal(process.env, readFileSync(options.publicFile, "utf8"), verification);
+  let sealed;
   const client = new pg.Client({
     connectionString: "postgresql://skm_site@127.0.0.1:15432/skm_site?sslmode=disable",
     connectionTimeoutMillis: 5000, query_timeout: 20000,
@@ -202,6 +233,8 @@ async function main() {
   client.on("error", () => {});
   try {
     await client.connect();
+    const telegramConfigured = await readTelegramRecoveryState(client);
+    sealed = seal(process.env, readFileSync(options.publicFile, "utf8"), { ...verification, telegramConfigured });
     await store(client, sealed);
   } finally {
     await client.end();

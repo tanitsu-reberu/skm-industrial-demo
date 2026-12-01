@@ -34,6 +34,18 @@ REQUIRED_FILES = {
     "recovery/skm-site-maintenance-grants.sql": "/etc/skm-site-backup/recovery/skm-site-maintenance-grants.sql",
 }
 OPTIONAL_FILES = {
+    "recovery/004-telegram-console.sql": "/opt/skm-site-maintenance/migrations/004-telegram-console.sql",
+    "recovery/005-telegram-egress.sql": "/opt/skm-site-maintenance/migrations/005-telegram-egress.sql",
+    "recovery/skm-site-telegram-mail-grants.sql": "/etc/skm-site-backup/recovery/skm-site-telegram-mail-grants.sql",
+    "recovery/telegram-mail-requirements.txt": "/opt/skm-site-telegram-mail/requirements.txt",
+    "recovery/contact-reply-mailer.py": "/opt/skm-site-telegram-mail/contact-reply-mailer.py",
+    "recovery/contact-imap-sync.py": "/opt/skm-site-telegram-mail/contact-imap-sync.py",
+    "recovery/telegram_mail_common.py": "/opt/skm-site-telegram-mail/telegram_mail_common.py",
+    "recovery/telegram-imap-password": "/etc/skm-site-telegram-mail/imap-password",
+    "recovery/skm-site-reply-mail.service": "/etc/systemd/system/skm-site-reply-mail.service",
+    "recovery/skm-site-reply-mail.timer": "/etc/systemd/system/skm-site-reply-mail.timer",
+    "recovery/skm-site-imap-sync.service": "/etc/systemd/system/skm-site-imap-sync.service",
+    "recovery/skm-site-imap-sync.timer": "/etc/systemd/system/skm-site-imap-sync.timer",
     "recovery/timeweb-recovery.enc": "/etc/skm-site-backup/timeweb-recovery.enc",
     "recovery/003-service-uploads.sql": "/opt/skm-site-maintenance/migrations/003-service-uploads.sql",
 }
@@ -129,6 +141,10 @@ def validate_manifest(manifest):
             {"database.dump", *REQUIRED_FILES}.issubset(files), "invalid_files")
     require("service_uploads" not in counts or "recovery/003-service-uploads.sql" in files,
             "missing_uploads_migration")
+    require("telegram_config" not in counts or "recovery/004-telegram-console.sql" in files,
+            "missing_telegram_migration")
+    require("telegram_egress_identities" not in counts or "recovery/005-telegram-egress.sql" in files,
+            "missing_egress_migration")
     for name, meta in files.items():
         require(isinstance(meta, dict) and type(meta.get("size")) is int and
                 0 < meta["size"] <= (MAX_DUMP if name == "database.dump" else MAX_FILE) and

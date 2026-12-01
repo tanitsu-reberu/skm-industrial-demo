@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from typing import IO, cast
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,15 +47,15 @@ class Snapshot:
 
     def query(self, sql):
         marker = "SKM_END_" + uuid.uuid4().hex
-        self.proc.stdin.write((sql + "\n\\echo " + marker + "\n").encode())
-        self.proc.stdin.flush()
+        cast(IO[bytes], self.proc.stdin).write((sql + "\n\\echo " + marker + "\n").encode())
+        cast(IO[bytes], self.proc.stdin).flush()
         output = bytearray()
         deadline = time.monotonic() + 200
         with selectors.DefaultSelector() as sel:
-            sel.register(self.proc.stdout, selectors.EVENT_READ)
+            sel.register(cast(IO[bytes], self.proc.stdout), selectors.EVENT_READ)
             while time.monotonic() < deadline:
                 require(bool(sel.select(max(0, deadline - time.monotonic()))), "snapshot_timeout")
-                chunk = os.read(self.proc.stdout.fileno(), 65536)
+                chunk = os.read(cast(IO[bytes], self.proc.stdout).fileno(), 65536)
                 require(bool(chunk), "snapshot_failed")
                 output.extend(chunk)
                 require(len(output) <= MAX_MANIFEST, "output_limit")
@@ -65,17 +66,17 @@ class Snapshot:
     def __exit__(self, *_):
         try:
             if self.proc.poll() is None:
-                self.proc.stdin.write(b"ROLLBACK;\n\\q\n")
-                self.proc.stdin.close()
+                cast(IO[bytes], self.proc.stdin).write(b"ROLLBACK;\n\\q\n")
+                cast(IO[bytes], self.proc.stdin).close()
                 self.proc.wait(timeout=10)
         except (OSError, subprocess.TimeoutExpired):
             import signal
             os.killpg(self.proc.pid, signal.SIGKILL)
             self.proc.wait(timeout=10)
         finally:
-            self.proc.stdout.close()
-            if not self.proc.stdin.closed:
-                self.proc.stdin.close()
+            cast(IO[bytes], self.proc.stdout).close()
+            if not cast(IO[bytes], self.proc.stdin).closed:
+                cast(IO[bytes], self.proc.stdin).close()
 
 
 def export(output):

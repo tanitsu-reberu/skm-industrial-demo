@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import type { AdminSnapshot } from "@/lib/actions";
 import type { DbContactRequest } from "@/lib/db";
 import { useRouter } from "next/navigation";
@@ -92,6 +93,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-2xl font-semibold text-white">Заявки</h2>
           <p className="mt-1 text-sm leading-6 text-muted">Обращения из формы на сайте: просмотр, статус и удаление.</p>
+          <Link href="/admin/telegram" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-primary underline-offset-4">Настройка Telegram →</Link>
         </div>
         <span className="shrink-0 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm font-semibold text-white">
           Новых: {newCount}

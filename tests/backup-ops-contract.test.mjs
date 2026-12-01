@@ -32,21 +32,34 @@ test("health is the only SMTP credential unit; maintenance stays bounded and sha
   assert(!read("skm-site-backup.service").includes("smtp-password"));
 });
 
-test("baseline core backup, source and restore stay unchanged across checkout line endings", () => {
+test("baseline backup/source and restore outside approved Telegram containment stay unchanged", () => {
   for (const name of ["backup.py", "source.py", "restore.py"]) {
     const baseline = execFileSync("git", ["show", `f4d98f4:deploy/backup/${name}`], { cwd: root, windowsHide: true });
-    const current = fs.readFileSync(new URL("../deploy/backup/" + name, import.meta.url));
+    let current = fs.readFileSync(new URL("../deploy/backup/" + name, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+    if (name === "restore.py") {
+      const start = current.indexOf('            if "telegram_auth_state" in tables:');
+      const end = current.indexOf('            run([PG + "pg_amcheck",', start);
+      assert(start > 0 && end > start);
+      current = current.slice(0, start) + current.slice(end);
+    }
     const hash = data => createHash("sha256").update(data.toString().replaceAll("\r\n", "\n")).digest("hex");
     assert.equal(hash(current), hash(baseline), name);
   }
 });
 
-test("shared protocol has only the authorized migration 003 compatibility changes", () => {
+test("shared protocol preserves baseline outside exact authorized additive recovery metadata", () => {
   const baseline = execFileSync("git", ["show", "f4d98f4:deploy/backup/common.py"], { cwd: root, windowsHide: true }).toString().replaceAll("\r\n", "\n");
   const expected = baseline.replace('    "recovery/timeweb-recovery.enc": "/etc/skm-site-backup/timeweb-recovery.enc",\n',
     '    "recovery/timeweb-recovery.enc": "/etc/skm-site-backup/timeweb-recovery.enc",\n    "recovery/003-service-uploads.sql": "/opt/skm-site-maintenance/migrations/003-service-uploads.sql",\n')
     .replace('    for name, meta in files.items():\n', '    require("service_uploads" not in counts or "recovery/003-service-uploads.sql" in files,\n            "missing_uploads_migration")\n    for name, meta in files.items():\n');
-  assert.equal(read("common.py").replaceAll("\r\n", "\n"), expected);
+  let actual = read("common.py").replaceAll("\r\n", "\n");
+  const addedKeys = ["004-telegram-console.sql", "005-telegram-egress.sql", "skm-site-telegram-mail-grants.sql",
+    "telegram-mail-requirements.txt", "contact-reply-mailer.py", "contact-imap-sync.py", "telegram_mail_common.py",
+    "telegram-imap-password", "skm-site-reply-mail.service", "skm-site-reply-mail.timer", "skm-site-imap-sync.service", "skm-site-imap-sync.timer"];
+  for (const key of addedKeys) actual = actual.split("\n").filter(line => !line.startsWith('    "recovery/' + key + '":')).join("\n");
+  actual = actual.replace('    require("telegram_config" not in counts or "recovery/004-telegram-console.sql" in files,\n            "missing_telegram_migration")\n', '')
+    .replace('    require("telegram_egress_identities" not in counts or "recovery/005-telegram-egress.sql" in files,\n            "missing_egress_migration")\n', '');
+  assert.equal(actual, expected);
 });
 
 test("runbook keeps readable public config, private credential, real unit selftest and package decrypt proof", () => {

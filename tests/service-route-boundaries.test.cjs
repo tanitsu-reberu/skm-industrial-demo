@@ -33,7 +33,7 @@ function loadingAncestors(file) {
 
 test('route grouping preserves every public page URL without duplicate matches', () => {
   const paths = pages().map(publicPath).sort();
-  assert.deepEqual(paths, ['/', '/admin', '/contacts', '/login', '/politika', '/services', '/services/[slug]', '/soglasie', '/soglasie-administratora'].sort());
+  assert.deepEqual(paths, ['/', '/admin', '/admin/telegram', '/contacts', '/login', '/politika', '/services', '/services/[slug]', '/soglasie', '/soglasie-administratora', '/telegram'].sort());
   assert.equal(new Set(paths).size, paths.length);
   assert(fs.existsSync(path.join(app, 'layout.tsx')));
 });

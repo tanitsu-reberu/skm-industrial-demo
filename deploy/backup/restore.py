@@ -43,6 +43,19 @@ def restore(stream):
             tables = json.loads(run(psql, input=TABLES_SQL.encode(), env=env))
             actual = json.loads(run(psql, input=counts_sql(tables).encode(), env=env))
             compare_counts(manifest["counts"], actual)
+            if "telegram_auth_state" in tables:
+                # This cluster is disposable validation only. Production restore must run
+                # the documented checkpoint-aware containment before starting any worker.
+                containment = b"""BEGIN;
+UPDATE telegram_config SET enabled=false,setup_until=NULL,config_generation=config_generation+1 WHERE singleton;
+UPDATE telegram_auth_state SET session_id=NULL,authorized_at=NULL,expires_at=NULL,auth_generation=auth_generation+1,
+ locked_until=greatest(locked_until,clock_timestamp()+interval '72 hours') WHERE singleton;
+UPDATE telegram_mini_sessions SET revoked_at=clock_timestamp();
+UPDATE contact_reply_jobs SET state='uncertain',error_code='ACK_UNCERTAIN' WHERE state IN('claimed','dispatching');
+COMMIT;
+SELECT count(*) FROM telegram_auth_state WHERE session_id IS NOT NULL OR expires_at IS NOT NULL;
+"""
+                require(run(psql, input=containment, env=env).strip() == b"0", "telegram_restore_containment")
             run([PG + "pg_amcheck", *connection, "-d", "skm_site_restore", "--install-missing",
                  "--heapallindexed", "--checkunique", "--parent-check", "--rootdescend",
                  "--jobs=1", "--no-password"], env=env, timeout=240)

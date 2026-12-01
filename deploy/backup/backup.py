@@ -14,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from typing import IO, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (ALLOWED, ENV, MAX_ARCHIVE, MAX_DUMP, MAX_FILE, MAX_MANIFEST,
@@ -99,6 +100,7 @@ class DeadlineReader:
 
 def validate_archive(stream, dump):
     """No tar extraction, only bounded regular allowlisted files; SMTP stays in memory blocks."""
+    seen: set[str]
     seen, checksums, manifest = set(), {}, None
     total = 0
     with tarfile.open(fileobj=stream, mode="r|", bufsize=512) as archive:
@@ -118,7 +120,7 @@ def validate_archive(stream, dump):
             with contextlib.ExitStack() as stack:
                 target = stack.enter_context(open(dump, "xb")) if member.name == "database.dump" else None
                 while True:
-                    block = content.read(65536)
+                    block = cast(IO[bytes], content).read(65536)
                     if not block:
                         break
                     count += len(block)
@@ -151,7 +153,7 @@ def check_snapshot(env, snapshot, ssh, restore):
                                  "/export.tar"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 stdin=subprocess.DEVNULL, env=env, start_new_session=True, bufsize=0)
         try:
-            reader = DeadlineReader(proc.stdout)
+            reader = DeadlineReader(cast(IO[bytes], proc.stdout))
             manifest = validate_archive(reader, dump)
             # Drain and require a clean producer exit; an apparently complete tar is insufficient.
             require(reader.read(1) == b"", "unsafe_archive_tail")
@@ -160,7 +162,7 @@ def check_snapshot(env, snapshot, ssh, restore):
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait(timeout=10)
-            proc.stdout.close()
+            cast(IO[bytes], proc.stdout).close()
         if restore:
             frame = Path(tmp) / "restore.frame"
             with frame.open("xb") as out:

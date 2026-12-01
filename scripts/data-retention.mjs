@@ -74,6 +74,11 @@ export async function cleanEphemeral(client, { apply = false, batchSize = 1000, 
         : await client.query(`SELECT COUNT(*) AS total FROM (${selected}) AS bounded`, [batchSize]);
       counts[table] = apply ? result.rowCount : Number(result.rows[0].total);
     }
+    const telegramInstalled = (await client.query("SELECT to_regclass('public.telegram_capabilities') AS name")).rows[0]?.name;
+    if (telegramInstalled) {
+      const cleanup = (await client.query("SELECT skm_telegram_cleanup($1,$2) AS counts", [apply, Math.min(batchSize, 1000)])).rows[0].counts;
+      Object.assign(counts, cleanup);
+    }
     const diagnostic = `SELECT id FROM contact_requests WHERE diagnostic_at < CURRENT_TIMESTAMP - INTERVAL '30 days'
       ORDER BY id LIMIT $1`;
     const result = apply ? await client.query(`UPDATE contact_requests

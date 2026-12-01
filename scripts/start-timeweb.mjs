@@ -1,3 +1,4 @@
+import { stopOptionalWorker } from '../lib/telegram-core/worker.mjs';
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
@@ -41,25 +42,55 @@ delete env.SKM_DB_HOME_KEY_BASE64;
 const app = spawn(process.execPath, [
   path.resolve("node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", String(nextPort),
 ], { env, stdio: "inherit" });
+// Optional Telegram failure never terminates the website or bridge.
+let telegramChild, telegramTimer, stopping = false;
+const telegramCrashes = [];
+async function startTelegram() {
+  if (stopping) return;
+  telegramChild = spawn(process.execPath, [path.resolve("scripts/telegram/worker.mjs")], { env, stdio: "inherit" });
+  let scheduled = false;
+  const restart = () => {
+    if (scheduled || stopping) return;
+    scheduled = true;
+    const now = Date.now();
+    telegramCrashes.push(now);
+    while (telegramCrashes.length && now - telegramCrashes[0] > 600000) telegramCrashes.shift();
+    const wait = telegramCrashes.length >= 5 ? 300000 : Math.min(60000, 1000 * 2 ** (telegramCrashes.length - 1)) * (0.8 + Math.random() * 0.4);
+    telegramTimer = setTimeout(startTelegram, wait);
+  };
+  telegramChild.once("error", restart);
+  telegramChild.once("exit", restart);
+}
+void startTelegram();
 const ingress = timewebIngress({ isRussianClient, trustedClientIp: isRussianClient.trustedClientIp, token, nextPort });
 
+let closing;
 function close() {
+  if (closing) return closing;
+  stopping = true;
+  clearTimeout(telegramTimer);
   ingress.close();
-  bridge.close();
+  closing = (async () => {
+    await stopOptionalWorker(telegramChild);
+    bridge.close();
+  })();
+  return closing;
+}
+async function finish(code) {
+  await close();
+  process.exit(code);
 }
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => {
-    close();
+    void close();
     app.kill(signal);
   });
 }
 ingress.once("error", () => app.kill("SIGTERM"));
 app.once("error", () => {
-  close();
-  process.exit(1);
+  void finish(1);
 });
 app.once("exit", code => {
-  close();
-  process.exit(code ?? 1);
+  void finish(code ?? 1);
 });
 ingress.listen(publicPort, process.env.SKM_WEB_BIND_HOST ?? "0.0.0.0");

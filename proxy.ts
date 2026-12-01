@@ -67,7 +67,17 @@ async function readSession(raw: string | undefined) {
 }
 
 export async function proxy(request: NextRequest) {
-  const protectedPath = /^\/(login|admin|api\/session)(\/|$)/.test(request.nextUrl.pathname);
+  const pathname = request.nextUrl.pathname;
+  const miniShell = /^\/telegram(?:\/|$)/.test(pathname) && !pathname.startsWith("/telegram/assets/");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-skm-shell", miniShell ? "telegram" : "website");
+  // Only these two capability-only operator routes bypass browser geo/cookie gates.
+  // Their handlers still enforce canonical TLS and the short-lived owner grant.
+  const provisionCapability = !request.headers.has("Origin") && !request.headers.has("Cookie")
+    && /^Bearer [A-Za-z0-9_-]{43}$/.test(request.headers.get("Authorization") ?? "")
+    && ((pathname === "/api/admin/telegram/provision" && request.method === "POST")
+      || (pathname === "/api/admin/telegram/provision/receipt" && request.method === "GET"));
+  const protectedPath = /^\/(login|admin|api\/session|api\/admin\/telegram)(\/|$)/.test(pathname) && !provisionCapability;
   if (protectedPath && !allowsAdminNetwork(request.headers)) {
     return new NextResponse(
       '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Вход недоступен</title><p>Вход доступен с подключений из России.</p><p><a href="https://db-ip.com">Геолокация по IP от DB-IP</a></p></html>', {
@@ -82,23 +92,25 @@ export async function proxy(request: NextRequest) {
     if (!session) return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  const pathname = request.nextUrl.pathname;
   const publicAsset = /^(?:\/api\/uploads\/services\/[^/]+\.(?:png|jpe?g|webp|avif)|\/logo\.(?:png|webp|svg)|\/icon\.png|\/apple-touch-icon\.png|\/sw\.js|\/robots\.txt|\/sitemap\.xml|\/manifest\.webmanifest|\/\.well-known\/security\.txt|\/documents\/[^/]+\.docx|\/services\/[^/]+\.(?:webp|svg|png|jpe?g|avif|ico))$/.test(pathname);
   if (publicAsset) {
     const publicRoute = ["/robots.txt", "/sitemap.xml", "/manifest.webmanifest"].includes(pathname)
       || pathname.startsWith("/api/uploads/services/");
     const publicFile = publicRoute ? undefined : await stat(path.join(process.cwd(), "public", pathname)).catch(() => undefined);
-    if (publicRoute || publicFile?.isFile()) return NextResponse.next();
+    if (publicRoute || publicFile?.isFile()) return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests`;
-  const requestHeaders = new Headers(request.headers);
+  const policy = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${miniShell ? ' https://telegram.org' : ''}; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors ${miniShell ? "'self' https://web.telegram.org" : "'none'"}; form-action 'self'; upgrade-insecure-requests`;
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
   response.headers.set("Cache-Control", "private, no-store, no-transform");
+  if (miniShell || /^\/api\/(?:telegram|admin\/telegram)(?:\/|$)/.test(pathname)) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return response;
 }
 

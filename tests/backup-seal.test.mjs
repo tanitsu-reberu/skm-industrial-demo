@@ -7,6 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { ALLOWED, REQUIRED, SOURCE_DIRS, SOURCE_ROOT_FILES, SOURCE_VERSION, TABLE, parseArguments, seal, sourceDigest, store, verifySource } from "../deploy/backup/seal-timeweb.mjs";
+import { encryptToken, decryptToken, mac } from "../lib/telegram-core/crypto.mjs";
+import { generateEgressIdentity, decryptEgressIdentity } from "../lib/telegram-core/ssh-identity.mjs";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 3072 });
 const spki = publicKey.export({ type: "spki", format: "der" }).toString("base64");
@@ -14,6 +16,35 @@ const release = "f".repeat(40);
 const verification = { release, sourceDigest: "a".repeat(64), releaseVerification: { mode: "operator-verified", sourceInventory: SOURCE_VERSION } };
 const environment = Object.fromEntries(REQUIRED.map(name => [name, "synthetic-" + name]));
 const hasGit = spawnSync("git", ["--version"], { windowsHide: true }).status === 0;
+
+test("dedicated root is owner-sealed even disabled/unqualified; recovered root decrypts both envelopes", () => {
+  const root = Buffer.from(Array.from({length:32}, (_,i)=>i+31)).toString("base64url");
+  const configured = { ...environment, SKM_TELEGRAM_ROOT_KEY: root, SKM_TELEGRAM_ROOT_QUALIFIED: "false" };
+  const captured = seal(configured, spki, { ...verification, telegramConfigured: true });
+  assert(!captured.payload.includes(root));
+  const encrypted = JSON.parse(captured.payload);
+  const key = privateDecrypt({key:privateKey,padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:"sha256"},Buffer.from(encrypted.key,"base64"));
+  const decipher = createDecipheriv("aes-256-gcm",key,Buffer.from(encrypted.iv,"base64"));
+  decipher.setAuthTag(Buffer.from(encrypted.tag,"base64"));
+  const recovered=JSON.parse(Buffer.concat([decipher.update(Buffer.from(encrypted.ciphertext,"base64")),decipher.final()])).env;
+  key.fill(0);
+  assert.deepEqual(recovered,configured); // Synthetic only; restored false is not an attestation.
+  const qualified={...configured,SKM_TELEGRAM_ROOT_QUALIFIED:"true"};
+  const restored={...recovered,SKM_TELEGRAM_ROOT_QUALIFIED:"true"};
+  const installationId="11111111-1111-4111-8111-111111111111",generation="1";
+  const token="123456:synthetic_token_only_abcdefghijklmnopqrstuvwxyz";
+  const envelope=encryptToken(qualified,token,installationId,generation);
+  assert.equal(decryptToken(restored,{envelope,installation_id:installationId,token_generation:generation}),token);
+  const identity=generateEgressIdentity(qualified,{installationId,generation});
+  const clear=decryptEgressIdentity(restored,{...identity,installationId,generation});
+  assert(clear.length>100);clear.fill(0);
+  assert.equal(mac(qualified,"telegram-cursor",["fixture"]),mac(restored,"telegram-cursor",["fixture"]));
+  assert.throws(()=>seal(environment,spki,{...verification,telegramConfigured:true}),/missing_telegram_recovery/);
+  for(const flags of [{SKM_TELEGRAM_ENABLED:"true"},{SKM_TELEGRAM_ROOT_QUALIFIED:"true"}])assert.throws(()=>seal({...environment,...flags},spki,verification),/missing_telegram_recovery/);
+  for(const value of [undefined,null,root+"=",root+"\n",root.slice(1)])assert.throws(()=>seal({...environment,SKM_TELEGRAM_ROOT_KEY:value},spki,verification),/invalid_telegram_recovery/);
+  assert.throws(()=>seal({...configured,SKM_TELEGRAM_ROOT_QUALIFIED:"yes"},spki,verification),/invalid_telegram_recovery/);
+  assert.doesNotThrow(()=>seal(environment,spki,verification));
+});
 
 test("sealed capture decrypts with owner key and contains only allowlisted values plus actual release", () => {
   const captured = seal({ ...environment, PATH: "excluded", UNRELATED_SECRET: "excluded" }, spki, verification);
@@ -47,7 +78,7 @@ test("operator CLI logs only a fixed error with incomplete synthetic environment
     fs.writeFileSync(publicFile, spki);
     const result = spawnSync(process.execPath, [fileURLToPath(new URL("../deploy/backup/seal-timeweb.mjs", import.meta.url)),
       "--owner-public-spki", publicFile], {
-      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, AUTH_SECRET: "SYNTHETIC_MUST_NOT_LOG" },
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, AUTH_SECRET: "SYNTHETIC_MUST_NOT_LOG", SKM_TELEGRAM_ROOT_KEY: "SYNTHETIC_TG_MUST_NOT_LOG" },
       encoding: "utf8", windowsHide: true, timeout: 10000,
     });
     assert.ifError(result.error);

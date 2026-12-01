@@ -1,0 +1,325 @@
+{
+  "schema": "skm-telegram-static-stickers/v1",
+  "status": "DRAFT_ASSETS_ONLY_NOT_UPLOADED",
+  "pack_title_proposal": "СКМ · Статусы",
+  "pack_short_name": null,
+  "format": "regular static sticker; PNG",
+  "constraints": {
+    "canvas": [
+      512,
+      512
+    ],
+    "max_png_bytes": 524288,
+    "transparent": true,
+    "sRGB": true
+  },
+  "palette": {
+    "background": "#0A0A0A",
+    "card": "#18181B",
+    "border": "#27272A",
+    "primary": "#E30613",
+    "foreground": "#FFFFFF",
+    "muted": "#A1A1AA"
+  },
+  "assets": [
+    {
+      "id": "skm-brand",
+      "name_ru": "СКМ · На связи",
+      "emojis": [
+        "🛠️",
+        "🔴"
+      ],
+      "shape": "Native Manrope СКМ wordmark, not a reconstruction or alteration of logo.png",
+      "png": {
+        "file": "png/01-skm-brand.png",
+        "sha256": "8e88a36f4ac827c9726adcbe394ff3dbad4b6d0ec94f5f400c619bea12f9f90f",
+        "bytes": 24162,
+        "width": 512,
+        "height": 512,
+        "channels": 4,
+        "hasAlpha": true,
+        "space": "srgb",
+        "icc_sha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+        "alpha": {
+          "min": 0,
+          "max": 255,
+          "transparent": 61996,
+          "partial": 12040,
+          "opaque": 188108
+        },
+        "nontransparent_bounds": {
+          "left": 33,
+          "top": 28,
+          "right": 478,
+          "bottom": 493
+        }
+      },
+      "svg": {
+        "file": "svg/01-skm-brand.svg",
+        "sha256": "5b4389a242d330dace8cd28af8ce0b299a0ab69781f34bf967363b0c589d2bba",
+        "bytes": 34441,
+        "width": 512,
+        "height": 512,
+        "editable_vector": true,
+        "native_raster_images": 0,
+        "editable_text_layer": "hidden; see ASSETS.md"
+      }
+    },
+    {
+      "id": "message-new",
+      "name_ru": "Новое",
+      "emojis": [
+        "📩",
+        "🔴"
+      ],
+      "shape": "Closed envelope + red notification/exclamation badge",
+      "png": {
+        "file": "png/02-message-new.png",
+        "sha256": "3c8d7e417432d02701afcd176b01652f5daf75b8681bafeee235a03e444671a6",
+        "bytes": 23153,
+        "width": 512,
+        "height": 512,
+        "channels": 4,
+        "hasAlpha": true,
+        "space": "srgb",
+        "icc_sha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+        "alpha": {
+          "min": 0,
+          "max": 255,
+          "transparent": 61996,
+          "partial": 12040,
+          "opaque": 188108
+        },
+        "nontransparent_bounds": {
+          "left": 33,
+          "top": 28,
+          "right": 478,
+          "bottom": 493
+        }
+      },
+      "svg": {
+        "file": "svg/02-message-new.svg",
+        "sha256": "86d7cdbe95bf6521500c23bbf5fe7ed4dcb6fb0aab7710dd7b85d1447efe348c",
+        "bytes": 31939,
+        "width": 512,
+        "height": 512,
+        "editable_vector": true,
+        "native_raster_images": 0,
+        "editable_text_layer": "hidden; see ASSETS.md"
+      }
+    },
+    {
+      "id": "message-read",
+      "name_ru": "Прочитано",
+      "emojis": [
+        "👁️",
+        "📨"
+      ],
+      "shape": "Open envelope + eye, distinct from reply/check",
+      "png": {
+        "file": "png/03-message-read.png",
+        "sha256": "b5c0ee3dfa0e6d3b3a34b5d68dd66453302a3014d492a93036a08037b9d05bee",
+        "bytes": 29255,
+        "width": 512,
+        "height": 512,
+        "channels": 4,
+        "hasAlpha": true,
+        "space": "srgb",
+        "icc_sha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+        "alpha": {
+          "min": 0,
+          "max": 255,
+          "transparent": 61996,
+          "partial": 12040,
+          "opaque": 188108
+        },
+        "nontransparent_bounds": {
+          "left": 33,
+          "top": 28,
+          "right": 478,
+          "bottom": 493
+        }
+      },
+      "svg": {
+        "file": "svg/03-message-read.svg",
+        "sha256": "3ccd121be70b49ab9374562cf3a51e711c281599be7db293672738904f6f97dd",
+        "bytes": 32844,
+        "width": 512,
+        "height": 512,
+        "editable_vector": true,
+        "native_raster_images": 0,
+        "editable_text_layer": "hidden; see ASSETS.md"
+      }
+    },
+    {
+      "id": "message-answered",
+      "name_ru": "Отвечено",
+      "emojis": [
+        "↩️",
+        "✅"
+      ],
+      "shape": "Large reply arrow + checked notification badge",
+      "png": {
+        "file": "png/04-message-answered.png",
+        "sha256": "9165bc623c7cc091285c10e5384d0425f6323ecfa145b2ac5ed02d55fbcb2c93",
+        "bytes": 21463,
+        "width": 512,
+        "height": 512,
+        "channels": 4,
+        "hasAlpha": true,
+        "space": "srgb",
+        "icc_sha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+        "alpha": {
+          "min": 0,
+          "max": 255,
+          "transparent": 61996,
+          "partial": 12040,
+          "opaque": 188108
+        },
+        "nontransparent_bounds": {
+          "left": 33,
+          "top": 28,
+          "right": 478,
+          "bottom": 493
+        }
+      },
+      "svg": {
+        "file": "svg/04-message-answered.svg",
+        "sha256": "b52e674fe768779bb75ca1e7a960104095aa4da863fdda88c386b3bb66b18248",
+        "bytes": 32481,
+        "width": 512,
+        "height": 512,
+        "editable_vector": true,
+        "native_raster_images": 0,
+        "editable_text_layer": "hidden; see ASSETS.md"
+      }
+    },
+    {
+      "id": "session-open",
+      "name_ru": "Сессия открыта",
+      "emojis": [
+        "🛡️",
+        "🔓"
+      ],
+      "shape": "Shield with check, unlike closed padlock",
+      "png": {
+        "file": "png/05-session-open.png",
+        "sha256": "5090bf14b608c8ea2ac0b1b466126ee0a47669c40ab740ce486d04f6bbfb9121",
+        "bytes": 23830,
+        "width": 512,
+        "height": 512,
+        "channels": 4,
+        "hasAlpha": true,
+        "space": "srgb",
+        "icc_sha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+        "alpha": {
+          "min": 0,
+          "max": 255,
+          "transparent": 61996,
+          "partial": 12040,
+          "opaque": 188108
+        },
+        "nontransparent_bounds": {
+          "left": 33,
+          "top": 28,
+          "right": 478,
+          "bottom": 493
+        }
+      },
+      "svg": {
+        "file": "svg/05-session-open.svg",
+        "sha256": "829aa558a905dd54df913e980405098f54fb12432080db990e52499d51b574df",
+        "bytes": 30855,
+        "width": 512,
+        "height": 512,
+        "editable_vector": true,
+        "native_raster_images": 0,
+        "editable_text_layer": "hidden; see ASSETS.md"
+      }
+    },
+    {
+      "id": "session-closed",
+      "name_ru": "Сессия закрыта",
+      "emojis": [
+        "🔒",
+        "⏹️"
+      ],
+      "shape": "Closed padlock with keyhole and red closure tab",
+      "png": {
+        "file": "png/06-session-closed.png",
+        "sha256": "855d7688dd7ecd09b1495e21f59186503ede5e57b4c5538a57192c76ad19aa6d",
+        "bytes": 22875,
+        "width": 512,
+        "height": 512,
+        "channels": 4,
+        "hasAlpha": true,
+        "space": "srgb",
+        "icc_sha256": "c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353",
+        "alpha": {
+          "min": 0,
+          "max": 255,
+          "transparent": 61996,
+          "partial": 12040,
+          "opaque": 188108
+        },
+        "nontransparent_bounds": {
+          "left": 33,
+          "top": 28,
+          "right": 478,
+          "bottom": 493
+        }
+      },
+      "svg": {
+        "file": "svg/06-session-closed.svg",
+        "sha256": "4a496e2a2709dd1259ff76b6459ab4d028aa3a98c124fad82449e0e949832f2c",
+        "bytes": 31146,
+        "width": 512,
+        "height": 512,
+        "editable_vector": true,
+        "native_raster_images": 0,
+        "editable_text_layer": "hidden; see ASSETS.md"
+      }
+    }
+  ],
+  "previews": [
+    {
+      "file": "previews/contact-sheet-white.png",
+      "sha256": "d234bfe75c5e55be52711402310796cbcc7133da2fe4f70560229fab6ebfb7b9",
+      "width": 1200,
+      "height": 1000,
+      "bytes": 143578
+    },
+    {
+      "file": "previews/contact-sheet-dark.png",
+      "sha256": "56e34d1a707b8c5a34205cc9d2e1a220bcde1b3086c76ca0551b43c7b90b9ff6",
+      "width": 1200,
+      "height": 1000,
+      "bytes": 144894
+    }
+  ],
+  "typography": {
+    "family": "Manrope",
+    "source": "Existing website Cyrillic subset",
+    "source_sha256": "93bef303b8220d2f59dbe8db119891c9f38d94f48a26d373c28256fb2b50cba7",
+    "labels": "Native vector outlines; embedded WOFF2 and hidden native text layer provided for edits"
+  },
+  "licensing": {
+    "icons": "lucide-react@0.468.0; licenses/Lucide-ISC.txt",
+    "font": "Manrope; licenses/Manrope-OFL.txt",
+    "brand": "Native СКМ wordmark treatment, original logo.png not altered or embedded"
+  },
+  "renderer": {
+    "sharp": "0.35.5",
+    "vips": "8.18.7",
+    "rsvg": "2.63.2"
+  },
+  "safety": {
+    "personal_data": false,
+    "phone_numbers": false,
+    "telegram_api_called": false,
+    "token_or_chat_id_used": false,
+    "bot_or_auth_changes": false,
+    "product_edits": false,
+    "published": false
+  }
+}

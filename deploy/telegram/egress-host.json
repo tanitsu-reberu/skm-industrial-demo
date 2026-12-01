@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "host": "72.56.74.74",
+  "port": 22,
+  "username": "skm_tg_egress",
+  "command": "relay-v1",
+  "target": "api.telegram.org",
+  "target_port": 443,
+  "host_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBBvUcZvykGVy/WJSgDPeRvdHuQhX/TZ+lFlwCfFBiWl",
+  "host_fingerprint": "SHA256:Uvbwdq40gFPh9faaDg0skF3hDmyryHCijnoCtBGqYAU"
+}
