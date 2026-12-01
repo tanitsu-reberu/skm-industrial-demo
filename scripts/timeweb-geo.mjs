@@ -1,11 +1,48 @@
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
 import { createServer, request as sendRequest } from "node:http";
 import { isIP } from "node:net";
 import { gunzipSync, createGunzip, createBrotliDecompress, createInflate } from "node:zlib";
 import maxmind from "maxmind";
 
-const databaseUrl = "https://download.db-ip.com/free/dbip-country-lite-2026-11.mmdb.gz";
-const databaseHash = "145ce5dfb812d8de28547e6289bb5c5f8b3df2f1dea21d324d5b575e0431311f";
+const databasePath = new URL("../data/geo/user-country-20261201.mmdb.gz", import.meta.url);
+const compressedHash = "15cccadd1ff22c097810156bb44d8a4f83eacf48ba0052187786ad6b2c2c48e9";
+const databaseHash = "cf1fc7aeb0087b6453f830362107d9228d73a270c31918fa8b8535989fe9e376";
+const compressedBytes = 3967845;
+const databaseBytes = 7995854;
+const maximumDatabaseBytes = 16 * 1024 * 1024;
+
+async function readCountryDatabase() {
+  const file = await open(databasePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+  let compressed;
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.size > maximumDatabaseBytes || info.size !== compressedBytes) {
+      throw new Error("The country database size differs from the verified release");
+    }
+    compressed = Buffer.alloc(compressedBytes);
+    let offset = 0;
+    while (offset < compressed.length) {
+      const { bytesRead } = await file.read(compressed, offset, compressed.length - offset, null);
+      if (!bytesRead) throw new Error("The country database changed while reading");
+      offset += bytesRead;
+    }
+    if ((await file.read(Buffer.alloc(1), 0, 1, null)).bytesRead) {
+      throw new Error("The country database changed while reading");
+    }
+  } finally {
+    await file.close();
+  }
+  if (createHash("sha256").update(compressed).digest("hex") !== compressedHash) {
+    throw new Error("The compressed country database checksum differs from the verified release");
+  }
+  const source = gunzipSync(compressed, { maxOutputLength: maximumDatabaseBytes });
+  if (source.length !== databaseBytes || createHash("sha256").update(source).digest("hex") !== databaseHash) {
+    throw new Error("The country database checksum differs from the verified release");
+  }
+  return source;
+}
 
 function singleIp(value) {
   if (typeof value !== "string") return null;
@@ -20,18 +57,13 @@ export async function loadTimewebGeo() {
     throw new Error("Configure verified Timeweb ingress peer addresses");
   }
 
-  const response = await fetch(databaseUrl, { redirect: "error", signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error("Could not download the verified country database");
-  const source = gunzipSync(Buffer.from(await response.arrayBuffer()), { maxOutputLength: 16 * 1024 * 1024 });
-  if (createHash("sha256").update(source).digest("hex") !== databaseHash) {
-    throw new Error("The country database checksum differs from the verified release");
-  }
+  const source = await readCountryDatabase();
 
   const countries = new maxmind.Reader(source);
   const trustedClientIp = (peer, forwarded) => peers.has(singleIp(peer)) ? singleIp(forwarded) : null;
   const isRussian = (peer, forwarded) => {
     const clientIp = trustedClientIp(peer, forwarded);
-    return Boolean(clientIp && countries.get(clientIp)?.country?.iso_code === "RU");
+    return Boolean(clientIp && countries.get(clientIp)?.country_code === "RU");
   };
   return Object.assign(isRussian, { trustedClientIp });
 }

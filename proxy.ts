@@ -80,7 +80,7 @@ export async function proxy(request: NextRequest) {
   const protectedPath = /^\/(login|admin|api\/session|api\/admin\/telegram)(\/|$)/.test(pathname) && !provisionCapability;
   if (protectedPath && !allowsAdminNetwork(request.headers)) {
     return new NextResponse(
-      '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Вход недоступен</title><p>Вход доступен с подключений из России.</p><p><a href="https://db-ip.com">Геолокация по IP от DB-IP</a></p></html>', {
+      '<!doctype html><html lang="ru"><meta charset="utf-8"><title>Вход недоступен</title><p>Вход доступен с подключений из России.</p></html>', {
       status: 403,
       headers: { "Cache-Control": "private, no-store, no-transform", "Content-Type": "text/html; charset=utf-8" },
     });

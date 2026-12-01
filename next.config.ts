@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 31536000,
   },
-  serverExternalPackages: ["@libsql/client", "pg"],
+  serverExternalPackages: ["@libsql/client", "pg", "ssh2"],
   experimental: {
     serverActions: {
       // До 24 МБ изображений и запас для multipart-обрамления.
