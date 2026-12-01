@@ -28,7 +28,7 @@ export function AuthenticatorForm() {
   return (
     <form action={verify} className="space-y-4 rounded-lg border border-border bg-card p-5 sm:p-6">
       <PersonalDataConsent disabled={isPending} id="authenticator-consent" />
-      <label className="block text-sm font-medium text-white" htmlFor="authenticator-code">Код из приложения</label>
+      <label className="block text-sm font-medium text-white" htmlFor="authenticator-code">Код</label>
       <InputWithIcon
         icon={KeyRound}
         id="authenticator-code"
