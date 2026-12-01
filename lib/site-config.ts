@@ -8,8 +8,8 @@ export const siteConfig = {
   director: "Павленко Дмитрий Александрович",
   shortName: "СКМ",
   logoPath: "/logo.png",
-  phone: "+7 991 123-05-07",
-  phoneHref: "tel:+79911230507",
+  phone: "+7 916 575-39-56",
+  phoneHref: "tel:+79165753956",
   email: "i@ooo-skmoscow.ru",
   emailHref: "mailto:i@ooo-skmoscow.ru",
   bankDetails: {

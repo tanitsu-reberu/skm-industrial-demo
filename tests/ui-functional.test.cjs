@@ -33,6 +33,7 @@ const components = {
   '@/components/ui/button': { Button: 'fixture-button' },
   '@/components/ui/badge': { Badge: 'fixture-badge' },
   '@/components/contact-dialog': { ContactDialog: 'fixture-contact' },
+  '@/components/typewriter-text': { TypewriterText: 'fixture-typewriter' },
   '@/components/admin-dashboard': { AdminDashboard: 'fixture-dashboard' },
   '@/components/admin-panel-gate': { AdminPanelGate: 'fixture-panel-gate' },
   '@/components/admin-security': { AdminSecurity: 'fixture-security' },

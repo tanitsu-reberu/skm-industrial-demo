@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Mail, Phone } from "lucide-react";
 import { PageTransition } from "@/components/page-transition";
 import { ContactDialog } from "@/components/contact-dialog";
+import { TypewriterText } from "@/components/typewriter-text";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { siteConfig } from "@/lib/site-config";
@@ -36,7 +37,9 @@ export default function ContactsPage() {
           <div className="skm-stagger-block" style={{ animationDelay: "0ms" }}>
             <Badge>ООО «СКМ»</Badge>
           </div>
-          <h1 className="skm-stagger-block mt-4 font-display text-3xl font-semibold leading-tight text-white sm:text-5xl" style={{ animationDelay: "70ms" }}>Контакты и реквизиты</h1>
+          <h1 className="skm-stagger-block mt-4 font-display text-3xl font-semibold leading-tight text-white sm:text-5xl" style={{ animationDelay: "70ms" }}>
+            <TypewriterText text="Контакты и реквизиты" speedMs={24} maxDurationMs={880} delayMs={100} />
+          </h1>
           <p className="skm-stagger-block mt-4 text-base leading-8 text-muted" style={{ animationDelay: "140ms" }}>Монтаж, ремонт и обслуживание вентиляции и холодоснабжения в Москве и Московской области. Позвоните или напишите — обсудим оборудование, объём работ и выезд на объект.</p>
           <div className="skm-stagger-block mt-8 grid gap-4 sm:grid-cols-2" style={{ animationDelay: "210ms" }}>
             <a href={siteConfig.phoneHref} className="focus-ring smooth-card group flex min-h-24 items-center gap-4 rounded-lg border border-border bg-card p-5">
@@ -53,7 +56,9 @@ export default function ContactsPage() {
             <ContactDialog><Button className="mt-5">Связаться</Button></ContactDialog>
           </div>
           <section className="skm-stagger-block mt-10 rounded-lg border border-border bg-card p-5 sm:p-7" style={{ animationDelay: "380ms" }} aria-labelledby="company-details">
-            <h2 id="company-details" className="font-display text-2xl font-semibold text-white">Реквизиты компании</h2>
+            <h2 id="company-details" className="font-display text-2xl font-semibold text-white">
+              <TypewriterText text="Реквизиты компании" speedMs={24} maxDurationMs={680} delayMs={90} triggerOnView />
+            </h2>
             <dl className="mt-6 divide-y divide-border">
               {details.map(([label, value]) => (
                 <div key={label} className="-mx-2 grid gap-2 rounded-md px-2 py-4 transition-colors duration-150 hover:bg-surface/50 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-6">
