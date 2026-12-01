@@ -12,6 +12,8 @@
   --muted: #a1a1aa;
   --border: #27272a;
   --skm-css-ready: 1;
+  --ease-premium: cubic-bezier(0.22, 0.9, 0.32, 1);
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 * {
@@ -59,15 +61,13 @@ textarea {
 
 .industrial-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 100%);
   transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: transform, opacity;
-  animation: grid-drift 18s linear infinite;
+  animation: grid-drift 36s linear infinite;
 }
 
 .section-shell {
@@ -111,17 +111,63 @@ textarea {
 .motion-gpu {
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
-  perspective: 1000px;
-  will-change: transform, opacity;
 }
 
+/* Cards / service listings: gentle lift, selection pulse, GPU-only opacity glow */
 .smooth-card {
+  position: relative;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   transition:
-    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 380ms var(--ease-premium),
+    border-color 300ms var(--ease-premium),
+    background-color 300ms var(--ease-premium);
+}
+
+.smooth-card::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(227, 6, 19, 0.95), transparent);
+  opacity: 0;
+  transform: scaleX(0.25);
+  pointer-events: none;
+  z-index: 2;
+  transition:
+    transform 400ms var(--ease-premium),
+    opacity 320ms var(--ease-premium);
+}
+
+.smooth-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 18px 36px -18px rgba(0, 0, 0, 0.88),
+    0 0 28px -10px rgba(227, 6, 19, 0.28);
+  opacity: 0;
+  transition: opacity 380ms var(--ease-premium);
+}
+
+.smooth-card[data-selected="true"] {
+  border-color: rgba(227, 6, 19, 0.85);
+  background-color: #1c1b1e;
+  animation: skm-card-select 540ms var(--ease-glide);
+}
+
+.smooth-card[data-selected="true"]::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.smooth-card[data-selected="true"]::after {
+  opacity: 1;
 }
 
 .catalog-card-title {
@@ -147,43 +193,242 @@ textarea {
   min-width: 5.25rem;
 }
 
-@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
-  .smooth-card {
-    transition:
-      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
+@media (hover: hover) and (pointer: fine) {
   .smooth-card:hover {
     transform: translate3d(0, -4px, 0);
+    border-color: rgba(227, 6, 19, 0.58);
+  }
+
+  .smooth-card:hover::before {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .smooth-card:hover::after {
+    opacity: 1;
+  }
+
+  .group:hover .smooth-media {
+    transform: translate3d(0, 0, 0) scale(1.045);
+    opacity: 1;
   }
 }
 
+.smooth-card:active {
+  transform: translate3d(0, -1px, 0) scale(0.985);
+  transition-duration: 110ms;
+}
+
+/* Tactile buttons: fast press, silky release, delicate sheen */
 .smooth-button {
+  position: relative;
+  overflow: hidden;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+    transform 300ms var(--ease-premium),
+    background-color 260ms var(--ease-premium),
+    border-color 260ms var(--ease-premium),
+    color 260ms var(--ease-premium),
+    opacity 280ms var(--ease-premium);
+}
+
+.smooth-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.04) 50%,
+    transparent 75%
+  );
+  transform: translate3d(-120%, 0, 0);
+  opacity: 0;
+  transition:
+    transform 620ms var(--ease-premium),
+    opacity 260ms ease;
+}
+
+.smooth-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.02);
+  opacity: 0;
+  transition: opacity 300ms var(--ease-premium);
+}
+
+.smooth-button:active {
+  transform: translate3d(0, 1px, 0) scale(0.962);
+  transition-duration: 115ms;
+}
+
+.smooth-button:active::after {
+  opacity: 1;
+  transition-duration: 95ms;
+}
+
+.smooth-button .btn-arrow {
+  transition: transform 320ms var(--ease-premium);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .smooth-button:hover {
+    transform: translate3d(0, -1.5px, 0);
+  }
+
+  .smooth-button-primary:hover::before {
+    opacity: 1;
+    transform: translate3d(120%, 0, 0);
+  }
+
+  .smooth-button:hover .btn-arrow {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+/* Category / status tab pill buttons */
+.smooth-tab {
+  position: relative;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 200ms var(--ease-premium),
+    color 240ms var(--ease-premium),
+    border-color 240ms var(--ease-premium),
+    background-color 240ms var(--ease-premium);
+}
+
+.smooth-tab:active {
+  transform: scale(0.965);
+  transition-duration: 90ms;
 }
 
 .smooth-media {
   transform: translate3d(0, 0, 0) scale(1);
   backface-visibility: hidden;
-  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 560ms var(--ease-premium),
+    opacity 400ms var(--ease-premium);
 }
 
 .smooth-input {
   transition:
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 260ms var(--ease-premium),
+    background-color 260ms var(--ease-premium),
+    box-shadow 280ms var(--ease-premium);
+}
+
+/* Unmistakable animated checkbox */
+.skm-checkbox-box {
+  transition:
+    transform 340ms var(--ease-glide),
+    background-color 300ms var(--ease-premium),
+    border-color 300ms var(--ease-premium),
+    box-shadow 360ms var(--ease-premium);
+}
+
+.skm-checkbox-check {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 440ms var(--ease-glide) 90ms,
+    opacity 200ms ease 50ms;
+}
+
+.peer:checked ~ .skm-checkbox-box {
+  animation: skm-check-pop 480ms var(--ease-glide);
+}
+
+.peer:checked ~ .skm-checkbox-ripple {
+  animation: skm-check-ripple 680ms var(--ease-premium) forwards;
+}
+
+.peer:checked ~ .skm-checkbox-box .skm-checkbox-check {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+/* Smooth accordion */
+.skm-accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 440ms var(--ease-glide),
+    opacity 340ms var(--ease-premium);
+}
+
+.skm-accordion[data-open="true"] .skm-accordion-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+/* Dialog smooth open & close overriding default 150ms animate-in */
+.skm-dialog-overlay[data-state="open"] {
+  animation: skm-overlay-in 420ms var(--ease-premium) forwards;
+}
+
+.skm-dialog-overlay[data-state="closed"] {
+  animation: skm-overlay-out 280ms ease-in forwards;
+}
+
+.skm-dialog-content[data-state="open"] {
+  animation: skm-dialog-in 460ms var(--ease-glide) forwards;
+}
+
+.skm-dialog-content[data-state="closed"] {
+  animation: skm-dialog-out 280ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+/* Header navigation links */
+.skm-nav-link {
+  position: relative;
+}
+
+/* Hero & block-by-block top-down settle */
+.hero-stagger {
+  animation: hero-rise 580ms var(--ease-premium) both;
+}
+
+.skm-stagger-block {
+  animation: skm-block-settle 500ms var(--ease-glide) both;
+}
+
+/* Scroll reveal sections */
+.reveal-section {
+  transition:
+    opacity 580ms var(--ease-premium),
+    transform 620ms var(--ease-premium);
+}
+
+.reveal-section[data-reveal="hidden"] {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+.reveal-section[data-reveal="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Keyboard navigation must never land in an invisible reveal. */
+.reveal-section:focus-within {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.catalog-stagger-item {
+  animation: catalog-enter 520ms var(--ease-glide) both;
+}
+
+.skm-caret {
+  animation: skm-caret-blink 720ms steps(2, start) infinite;
 }
 
 .page-shell {
@@ -193,11 +438,141 @@ textarea {
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 10px, 0) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes page-enter-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes skm-block-settle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes catalog-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes skm-card-select {
+  0% {
+    transform: translate3d(0, -3px, 0) scale(0.982);
+  }
+  55% {
+    transform: translate3d(0, -5px, 0) scale(1.012);
+  }
+  100% {
+    transform: translate3d(0, -3px, 0) scale(1);
+  }
+}
+
+@keyframes skm-check-pop {
+  0% {
+    transform: scale(0.74);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes skm-check-ripple {
+  0% {
+    opacity: 0.78;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes skm-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes skm-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes skm-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.955);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes skm-dialog-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+}
+
+@keyframes skm-caret-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
   }
 }
 
@@ -288,22 +663,14 @@ textarea {
   }
 
   .page-shell {
-    animation: page-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: transform, opacity;
+    animation: page-enter 580ms var(--ease-premium) both;
   }
 }
 
 @media (max-width: 1023px), (hover: none), (pointer: coarse) {
   .industrial-grid {
     animation: none;
-    will-change: auto;
     opacity: 0.45;
-  }
-
-  .smooth-card,
-  .smooth-button,
-  .smooth-media {
-    will-change: auto;
   }
 
   .hero-stat-card {
@@ -313,9 +680,7 @@ textarea {
   }
 
   .page-shell {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+    animation: page-enter-fade 420ms var(--ease-premium) both;
   }
 
   .tablet-solid-header {
@@ -335,22 +700,54 @@ textarea {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 
   .smooth-card,
   .smooth-card:hover,
+  .smooth-card[data-selected="true"],
+  .smooth-button,
+  .smooth-button:hover,
+  .smooth-button:active,
   .smooth-media,
+  .group:hover .smooth-media,
+  .catalog-stagger-item,
+  .skm-stagger-block,
+  .hero-stagger,
+  .reveal-section,
   .page-shell,
   .industrial-grid {
     transform: none !important;
+    opacity: 1 !important;
     will-change: auto !important;
+  }
+
+  .skm-typewriter-ghost {
+    visibility: visible !important;
+  }
+
+  .skm-typewriter-live {
+    display: none !important;
   }
 }
 
 /* Keep content visible if client JS fails before animated islands hydrate. */
 @media (scripting: none) {
+  .skm-accordion-list {
+    display: none;
+  }
+
+  .skm-typewriter-ghost {
+    visibility: visible !important;
+  }
+
+  .skm-typewriter-live {
+    display: none !important;
+  }
+
   [style*="opacity: 0"],
   [style*="opacity:0"] {
     opacity: 1 !important;

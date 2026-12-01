@@ -32,7 +32,13 @@ const config: Config = {
         red: "0 0 40px rgba(227, 6, 19, 0.18)",
       },
       transitionTimingFunction: {
-        premium: "cubic-bezier(0.22, 1, 0.36, 1)",
+        premium: "cubic-bezier(0.22, 0.9, 0.32, 1)",
+        glide: "cubic-bezier(0.32, 0.72, 0, 1)",
+      },
+      transitionDuration: {
+        250: "250ms",
+        350: "350ms",
+        380: "380ms",
       },
     },
   },

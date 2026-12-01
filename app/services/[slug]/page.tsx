@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CheckoutLauncher } from "@/components/checkout-launcher";
 import { JsonLd } from "@/components/json-ld";
 import { PageTransition } from "@/components/page-transition";
+import { TypewriterText } from "@/components/typewriter-text";
 import { Badge } from "@/components/ui/badge";
 import { services } from "@/lib/services";
 import { getPublicServiceBySlug } from "@/lib/services-db";
@@ -84,10 +85,12 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
       <JsonLd data={serviceJsonLd(service)} />
       <JsonLd data={breadcrumbJsonLd(breadcrumbItems)} />
       <main className="section-shell py-10 md:py-14 lg:py-16">
-        <Breadcrumbs items={breadcrumbItems} />
+        <div className="skm-stagger-block" style={{ animationDelay: "0ms" }}>
+          <Breadcrumbs items={breadcrumbItems} />
+        </div>
 
         <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
-          <div className="relative aspect-[16/11] overflow-hidden rounded-lg border border-border bg-card">
+          <div className="skm-stagger-block group relative aspect-[16/11] overflow-hidden rounded-lg border border-border bg-card transition-colors duration-200 hover:border-primary/40" style={{ animationDelay: "70ms" }}>
             <Image
               src={service.image}
               alt={`${service.title} - услуга СКМ`}
@@ -100,16 +103,18 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             <Badge className="absolute left-5 top-5 border-primary/40 bg-black/55 text-white backdrop-blur">{service.category}</Badge>
           </div>
 
-          <aside className="rounded-lg border border-border bg-card p-5 sm:p-6">
-            <h1 className="font-display text-3xl font-semibold leading-tight text-white sm:text-5xl">{service.title}</h1>
-            <p className="mt-5 text-base leading-8 text-muted">{service.description}</p>
-            <p className="mt-3 text-sm leading-7 text-muted">Работаем в Москве и Московской области. Состав работ и окончательную стоимость согласуем после уточнения задачи и состояния оборудования.</p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-md border border-border bg-surface p-4">
+          <aside className="skm-stagger-block rounded-lg border border-border bg-card p-5 sm:p-6" style={{ animationDelay: "135ms" }}>
+            <h1 className="font-display text-3xl font-semibold leading-tight text-white sm:text-5xl">
+              <TypewriterText text={service.title} speedMs={24} maxDurationMs={880} delayMs={140} />
+            </h1>
+            <p className="skm-stagger-block mt-5 text-base leading-8 text-muted" style={{ animationDelay: "195ms" }}>{service.description}</p>
+            <p className="skm-stagger-block mt-3 text-sm leading-7 text-muted" style={{ animationDelay: "245ms" }}>Работаем в Москве и Московской области. Состав работ и окончательную стоимость согласуем после уточнения задачи и состояния оборудования.</p>
+            <div className="skm-stagger-block mt-6 grid gap-3 sm:grid-cols-2" style={{ animationDelay: "295ms" }}>
+              <div className="smooth-card rounded-md border border-border bg-surface p-4">
                 <p className="text-sm text-muted">Стоимость</p>
                 <p className="mt-1 font-display text-2xl font-semibold text-white">от {formatMoney(service.price)}</p>
               </div>
-              <div className="rounded-md border border-border bg-surface p-4">
+              <div className="smooth-card rounded-md border border-border bg-surface p-4">
                 <p className="flex items-center gap-2 text-sm text-muted">
                   <Clock3 className="h-4 w-4 text-primary" />
                   Срок
@@ -117,18 +122,18 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 <p className="mt-1 font-display text-2xl font-semibold text-white">{service.estimatedDuration}</p>
               </div>
             </div>
-            <div className="mt-6">
+            <div className="skm-stagger-block mt-6" style={{ animationDelay: "345ms" }}>
               <CheckoutLauncher service={service} />
             </div>
           </aside>
         </div>
 
         {service.gallery.length > 0 ? (
-          <section className="mt-10" aria-label="Фотографии работ">
+          <section className="skm-stagger-block mt-10" style={{ animationDelay: "390ms" }} aria-label="Фотографии работ">
             <h2 className="font-display text-2xl font-semibold text-white">Фотографии работ</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {service.gallery.map((photo, index) => (
-                <div key={photo} className="relative aspect-[16/11] overflow-hidden rounded-lg border border-border bg-card">
+                <div key={photo} className="smooth-card group relative aspect-[16/11] overflow-hidden rounded-lg border border-border bg-card">
                   <Image
                     src={photo}
                     alt={`${service.title} — фото работы ${index + 1}`}
@@ -143,12 +148,12 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
           </section>
         ) : null}
 
-        <section className="mt-10 rounded-lg border border-border bg-card p-5 sm:p-6 md:p-7">
+        <section className="skm-stagger-block mt-10 rounded-lg border border-border bg-card p-5 sm:p-6 md:p-7" style={{ animationDelay: "430ms" }}>
           <h2 className="font-display text-2xl font-semibold text-white">Что входит</h2>
           <div className="mt-5 grid gap-3 md:grid-cols-2">
             {service.included.map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-md border border-border bg-surface p-4">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+              <div key={item} className="group flex items-center gap-3 rounded-md border border-border bg-surface p-4 transition-[border-color,background-color,transform] duration-200 ease-premium hover:-translate-y-0.5 hover:border-primary/45 hover:bg-surface/90">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-primary transition-transform duration-200 ease-premium group-hover:scale-110" />
                 <span className="text-sm text-white">{item}</span>
               </div>
             ))}

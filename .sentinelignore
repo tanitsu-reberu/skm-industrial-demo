@@ -1,0 +1,17 @@
+# Dependencies, generated artifacts, private runtime data and reports only.
+.env*
+*.pem
+*.key
+*.pfx
+.next/
+node_modules/
+data/
+.sentinel/
+.ruff_cache/
+*.tsbuildinfo
+*.log
+reports/
+AppAudit/
+coverage/
+playwright-report/
+test-results/

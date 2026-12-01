@@ -32,17 +32,18 @@ export function MobileBottomNav() {
               prefetch
               aria-current={active ? "page" : undefined}
               className={cn(
-                "focus-ring flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                "focus-ring relative flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-[color,transform] duration-150 ease-premium active:scale-95",
                 active ? "text-red-400" : "text-foreground/80 hover:text-white",
               )}
             >
-              <Icon className={cn("h-5 w-5", active ? "text-primary" : "")} aria-hidden="true" />
+              {active ? <span aria-hidden="true" className="absolute inset-x-6 top-0 h-[2px] rounded-full bg-primary" /> : null}
+              <Icon className={cn("h-5 w-5 transition-transform duration-200 ease-premium", active ? "scale-105 text-primary" : "")} aria-hidden="true" />
               {item.label}
             </Link>
           );
         })}
         <ContactDialog>
-          <button type="button" className="focus-ring flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-red-400 transition-colors hover:text-white">
+          <button type="button" className="focus-ring flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-red-400 transition-[color,transform] duration-150 ease-premium hover:text-white active:scale-95">
             <Phone className="h-5 w-5" aria-hidden="true" />
             Связаться
           </button>

@@ -5,14 +5,16 @@ import { AnimatedSection } from "@/components/animated-section";
 import { ContactDialog } from "@/components/contact-dialog";
 import { FaqSection } from "@/components/faq-section";
 import { JsonLd } from "@/components/json-ld";
+import { PageTransition } from "@/components/page-transition";
 import { ParticleBackground } from "@/components/particle-background";
+import { PopularServicesGrid } from "@/components/popular-services-grid";
+import { TypewriterText } from "@/components/typewriter-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { advantageCards } from "@/lib/services";
 import { getPublicServices } from "@/lib/services-db";
 import { faqJsonLd } from "@/lib/structured-data";
-import { formatMoney } from "@/lib/utils";
 
 
 const stats = [
@@ -50,25 +52,39 @@ export default async function HomePage() {
   const services = await getPublicServices();
 
   return (
+    <PageTransition>
       <main>
         <JsonLd data={faqJsonLd()} />
         <section className="relative overflow-hidden border-b border-border">
           <ParticleBackground />
           <div className="home-hero-shell section-shell relative z-10 flex items-center py-10 sm:py-16">
             <div className="max-w-4xl">
-              <Badge className="mb-6 border-primary/40 bg-primary/10 text-white">Вентиляция · Чиллеры · Чистые помещения</Badge>
-              <h1 className="tablet-hero-title font-display text-[2.35rem] font-semibold leading-[1.05] text-white sm:text-5xl md:text-[2.75rem] lg:text-7xl">
-                Монтаж и обслуживание вентиляции и холодоснабжения в Москве.
+              <Badge className="hero-stagger mb-6 border-primary/40 bg-primary/10 text-white" style={{ animationDelay: "0ms" }}>
+                Вентиляция · Чиллеры · Чистые помещения
+              </Badge>
+              <h1
+                className="hero-stagger tablet-hero-title font-display text-[2.35rem] font-semibold leading-[1.05] text-white sm:text-5xl md:text-[2.75rem] lg:text-7xl"
+                style={{ animationDelay: "75ms" }}
+              >
+                <TypewriterText
+                  text="Монтаж и обслуживание вентиляции и холодоснабжения в Москве."
+                  speedMs={26}
+                  maxDurationMs={1200}
+                  delayMs={140}
+                />
               </h1>
-              <p className="mt-5 max-w-2xl text-[1.02rem] leading-8 text-muted sm:mt-6 sm:text-lg">
+              <p
+                className="hero-stagger mt-5 max-w-2xl text-[1.02rem] leading-8 text-muted sm:mt-6 sm:text-lg"
+                style={{ animationDelay: "150ms" }}
+              >
                 Команда «СКМ» выполняет монтаж, ремонт, диагностику и техническое обслуживание вентиляции, чиллеров,
                 фанкойлов и систем холодоснабжения для коммерческих и промышленных объектов в Москве и Московской области.
               </p>
-              <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row">
+              <div className="hero-stagger mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row" style={{ animationDelay: "225ms" }}>
                 <Button asChild size="xl" className="w-full sm:w-auto">
                   <Link href="/services" prefetch>
                     Смотреть услуги
-                    <ArrowRight className="h-5 w-5" />
+                    <ArrowRight className="btn-arrow h-5 w-5" />
                   </Link>
                 </Button>
                 <ContactDialog>
@@ -76,8 +92,12 @@ export default async function HomePage() {
                 </ContactDialog>
               </div>
               <div className="mt-8 grid gap-3 sm:mt-12 md:grid-cols-3">
-                {stats.map(([value, label]) => (
-                  <div key={value} className="hero-stat-card smooth-card rounded-lg border border-border bg-card/70 p-4">
+                {stats.map(([value, label], index) => (
+                  <div
+                    key={value}
+                    style={{ animationDelay: `${290 + index * 75}ms` }}
+                    className="hero-stagger hero-stat-card smooth-card rounded-lg border border-border bg-card/70 p-4"
+                  >
                     <p className="font-display text-2xl font-semibold text-white">{value}</p>
                     <p className="mt-1 text-sm text-muted">{label}</p>
                   </div>
@@ -93,7 +113,7 @@ export default async function HomePage() {
               <div>
                 <Badge>О компании</Badge>
                 <h2 className="mt-4 font-display text-3xl font-semibold text-white sm:text-5xl">
-                  Комплексный подход к микроклимату объекта.
+                  <TypewriterText text="Комплексный подход к микроклимату объекта." speedMs={24} maxDurationMs={980} delayMs={90} triggerOnView />
                 </h2>
                 <p className="mt-5 text-base leading-8 text-muted">
                   Команда «СКМ» занимается профессиональным монтажом, ремонтом и техническим обслуживанием систем
@@ -115,9 +135,9 @@ export default async function HomePage() {
                 {advantageCards.map((card) => {
                   const Icon = card.icon;
                   return (
-                    <Card key={card.title} className="flex h-full flex-col hover:border-primary/60">
+                    <Card key={card.title} className="group flex h-full flex-col">
                       <CardHeader>
-                        <div className="mb-4 grid h-11 w-11 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+                        <div className="mb-4 grid h-11 w-11 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary transition-transform duration-200 ease-premium group-hover:scale-105 group-hover:border-primary/70">
                           <Icon className="h-5 w-5" />
                         </div>
                         <CardTitle>{card.title}</CardTitle>
@@ -137,36 +157,17 @@ export default async function HomePage() {
               <div>
                 <Badge>Популярные услуги</Badge>
                 <h2 className="mt-4 font-display text-3xl font-semibold text-white sm:text-4xl">
-                  Работы для вентиляции и холодоснабжения
+                  <TypewriterText text="Работы для вентиляции и холодоснабжения" speedMs={24} maxDurationMs={950} delayMs={90} triggerOnView />
                 </h2>
               </div>
               <Button asChild variant="secondary" className="w-full sm:w-auto">
                 <Link href="/services" prefetch>
                   Весь каталог
+                  <ArrowRight className="btn-arrow h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
             </div>
-            <div className="grid auto-rows-fr gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
-              {services.slice(0, 3).map((service) => (
-                <Card key={service.slug} className="flex h-full flex-col hover:border-primary/60">
-                  <CardHeader className="flex-1">
-                    <Badge>{service.category}</Badge>
-                    <CardTitle className="mt-4 line-clamp-2">{service.title}</CardTitle>
-                    <CardDescription className="line-clamp-3">{service.shortDescription}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="mt-auto flex shrink-0 flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="font-display text-lg font-semibold text-white md:text-xl">
-                      от {formatMoney(service.price)}
-                    </span>
-                    <Button asChild variant="secondary" className="w-full sm:w-auto">
-                      <Link href={`/services/${service.slug}`} prefetch>
-                        Подробнее
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <PopularServicesGrid services={services.slice(0, 3)} />
           </div>
         </AnimatedSection>
 
@@ -176,10 +177,12 @@ export default async function HomePage() {
 
         <AnimatedSection>
           <div className="section-shell">
-            <div className="rounded-lg border border-border bg-card p-4 sm:p-6 md:p-8">
+            <div className="smooth-card rounded-lg border border-border bg-card p-4 sm:p-6 md:p-8">
               <div className="max-w-2xl">
                 <Badge>Связаться с нами</Badge>
-                <h2 className="mt-4 font-display text-3xl font-semibold text-white">Обсудить ваш объект</h2>
+                <h2 className="mt-4 font-display text-3xl font-semibold text-white">
+                  <TypewriterText text="Обсудить ваш объект" speedMs={26} maxDurationMs={720} delayMs={90} triggerOnView />
+                </h2>
                 <p className="mt-4 leading-7 text-muted">
                   Расскажите о задаче по вентиляции, чиллеру, фанкойлам, чистым помещениям или холодоснабжению.
                   Инженер уточнит детали и предложит следующий шаг. Стоимость на сайте ориентировочная.
@@ -194,5 +197,6 @@ export default async function HomePage() {
           </div>
         </AnimatedSection>
       </main>
+    </PageTransition>
   );
 }

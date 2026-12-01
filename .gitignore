@@ -16,3 +16,5 @@ batman*
 !scripts/database-admin.py
 !tests/*.py
 !deploy/backup/*.py
+
+.sentinel/

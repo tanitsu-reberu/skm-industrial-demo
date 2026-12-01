@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 import { ImagePlus, Loader2, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputWithIcon } from "@/components/ui/input-with-icon";
 import {
@@ -459,12 +460,10 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
                   </div>
                 </details>
 
-                <label className="flex cursor-pointer items-center gap-3 text-sm text-white">
-                  <input
-                    type="checkbox"
+                <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-surface/60 p-3 text-sm text-white transition-[border-color,background-color] duration-200 ease-premium has-[:checked]:border-primary/50 has-[:checked]:bg-primary/[0.06]">
+                  <Checkbox
                     checked={draft.isActive}
                     onChange={(event) => set("isActive", event.target.checked)}
-                    className="h-4 w-4 accent-primary"
                   />
                   Услуга видна на сайте
                 </label>

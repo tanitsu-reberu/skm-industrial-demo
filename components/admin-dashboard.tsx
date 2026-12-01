@@ -110,8 +110,8 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
                 onClick={() => navigate(status)}
                 className={
                   active
-                    ? "focus-ring flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white shadow-red"
-                    : "focus-ring flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-semibold text-muted transition-colors hover:border-primary/60 hover:text-white"
+                    ? "focus-ring smooth-tab flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white shadow-red"
+                    : "focus-ring smooth-tab flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-semibold text-muted hover:border-primary/60 hover:text-white"
                 }
               >
                 {contactStatusLabels[status]}

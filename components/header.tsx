@@ -1,17 +1,13 @@
 import Link from "next/link";
 import { ContactDialog } from "@/components/contact-dialog";
+import { HeaderNav } from "@/components/header-nav";
 import { MobileMenu } from "@/components/mobile-menu";
+import { RouteProgress } from "@/components/route-progress";
 import { Button } from "@/components/ui/button";
-
-const nav = [
-  { href: "/", label: "Главная" },
-  { href: "/services", label: "Услуги" },
-  { href: "/contacts", label: "Контакты" },
-];
 
 export function Header() {
   return (
-    <header className="tablet-solid-header sticky top-0 z-40 border-b border-border/80 bg-background/[0.82] backdrop-blur-xl">
+    <header className="tablet-solid-header sticky top-0 z-40 border-b border-border/80 bg-background/[0.82] backdrop-blur-xl has-[#mobile-navigation]:z-50">
       <div className="section-shell flex h-16 items-center gap-2 sm:h-[4.5rem] sm:gap-3">
         <Link href="/" className="flex shrink-0 items-center" aria-label="На главную">
           <picture>
@@ -23,20 +19,12 @@ export function Header() {
               height={56}
               decoding="async"
               fetchPriority="high"
-              className="motion-gpu h-11 w-11 object-contain transition-opacity hover:opacity-90 sm:h-14 sm:w-14"
+              className="motion-gpu h-11 w-11 object-contain transition-[transform,opacity] duration-200 ease-premium hover:scale-[1.03] hover:opacity-90 active:scale-[0.97] sm:h-14 sm:w-14"
             />
           </picture>
         </Link>
 
-        <nav aria-label="Основная навигация" className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 md:flex">
-          {nav.map((item) => (
-            <Button key={item.href} asChild variant="ghost" size="default" className="shrink-0 px-3 xl:px-5">
-              <Link href={item.href} prefetch>
-                {item.label}
-              </Link>
-            </Button>
-          ))}
-        </nav>
+        <HeaderNav />
 
         <div className="header-actions ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
           <ContactDialog>
@@ -45,6 +33,7 @@ export function Header() {
           <MobileMenu />
         </div>
       </div>
+      <RouteProgress />
     </header>
   );
 }
