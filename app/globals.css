@@ -20,6 +20,62 @@
   box-sizing: border-box;
 }
 
+/* Keep native scrolling; customize mouse scrollbars without shrinking touch or
+   forced-colors controls. Firefox retains its platform-sized hit area. */
+@media (forced-colors: none) and (hover: hover) and (pointer: fine) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: #686870 var(--surface);
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    * {
+      /* Standard colors otherwise override the WebKit thumb/width styling. */
+      scrollbar-color: auto;
+    }
+
+    ::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: var(--surface);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      border: 1px solid var(--surface);
+      border-radius: 999px;
+      background-color: #686870;
+      background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:vertical {
+      min-height: 36px;
+    }
+
+    ::-webkit-scrollbar-thumb:horizontal {
+      min-width: 36px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: #7a7a84;
+    }
+
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--primary);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
 html {
   background: var(--background);
   scroll-behavior: smooth;

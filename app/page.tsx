@@ -189,7 +189,7 @@ export default async function HomePage() {
                 </p>
                 <div className="mt-6">
                   <ContactDialog>
-                    <Button size="lg" className="w-full sm:w-auto">Выбрать способ связи</Button>
+                    <Button size="lg" className="w-full sm:w-auto">Оставить заявку</Button>
                   </ContactDialog>
                 </div>
               </div>
