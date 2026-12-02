@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { fixture } from './telegram-fixture.mjs';
-import { acceptedStickers,maybePublishOwnerStickers } from '../lib/telegram-core/bot-views.mjs';
+import { acceptedStickers,maybePublishOwnerStickers,ensureOwnerCommandMenu,ownerCommands } from '../lib/telegram-core/bot-views.mjs';
 import { botRequestBody } from '../lib/telegram-core/multipart.mjs';
 import { createBotApi,BotApiError } from '../lib/telegram-core/bot-api.mjs';
 import { claimNotifications,dispatchNotification } from '../lib/telegram-core/notifications.mjs';
@@ -87,4 +87,16 @@ test('worker prepares a missing animated set only during the genuine owner sessi
   assert.equal(await maybePublishOwnerStickers(f.store,api),true);
   assert.equal((await f.pool.query('SELECT assets FROM telegram_sticker_sets')).rows[0].assets.new,'fixture_file_1');
   const count=calls.length;assert.equal(await maybePublishOwnerStickers(f.store,api),true);assert.equal(calls.length,count);
+});
+
+test('owner-only command menu is verified and cached; a locked session cannot configure it',async t=>{
+  const f=await fixture(t);if(!f)return;const calls=[];
+  const api={async call(method,payload){calls.push({method,payload});return method==='getMyCommands'?ownerCommands:true;}};
+  await f.pool.query("UPDATE telegram_auth_state SET locked_until=clock_timestamp()+interval '72 hours'");
+  assert.equal(await ensureOwnerCommandMenu(f.store,api),false);assert.equal(calls.length,0);
+  await f.pool.query('UPDATE telegram_auth_state SET locked_until=NULL');
+  assert.equal(await ensureOwnerCommandMenu(f.store,api),true);
+  assert.deepEqual(calls[0].payload.scope,{type:'chat',chat_id:'9'});
+  assert.equal(calls[0].payload.commands.length,13);
+  assert.equal(await ensureOwnerCommandMenu(f.store,api),true);assert.equal(calls.length,3);
 });

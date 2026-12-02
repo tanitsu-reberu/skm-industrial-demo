@@ -8,6 +8,39 @@ import {runTelegramWorker,workerMode} from '../lib/telegram-core/worker.mjs';
 import {BotApiError} from '../lib/telegram-core/bot-api.mjs';
 import {publishOwnerStickers,acceptedStickers,stickerSetName} from '../lib/telegram-core/bot-views.mjs';
 import {logoutTelegram} from '../lib/telegram-core/auth.mjs';
+
+test('replacement worker waits for the old leader instead of exiting into supervisor backoff',async t=>{
+ const f=await fixture(t);if(!f)return;
+ const old=await f.pool.connect();await old.query('SELECT pg_advisory_lock(57065081)');
+ let released=false,factories=0;const controller=new AbortController();
+ t.after(()=>{if(!released)old.release(true);});
+ await runTelegramWorker(f.store,{signal:controller.signal,sleep:async()=>{
+  assert.equal(released,false);released=true;await old.query('SELECT pg_advisory_unlock(57065081)');old.release();
+ },apiFactory:async()=>{factories++;controller.abort();return {close(){},async call(){throw new Error('Already aborted');}};}});
+ assert.equal(released,true);assert.equal(factories,1);
+});
+
+test('leader sets bounded private-session timeouts; expired idle advisory holder cannot strand a replacement',async t=>{
+ const f=await fixture(t);if(!f)return;
+ const stale=await f.pool.connect();const oldPid=stale.processID;
+ const ended=new Promise(resolve=>stale.once('end',resolve));stale.on('error',()=>{});
+ await stale.query("SET idle_session_timeout='150ms'; SELECT pg_advisory_lock(57065081)");
+
+ let leader,waits=0,started=false;const controller=new AbortController();
+ const store={...f.store,pool:{async connect(){leader=await f.pool.connect();return leader;}}};
+ try{await runTelegramWorker(store,{signal:controller.signal,sleep:async()=>{
+  assert.ok(++waits<40);await new Promise(resolve=>setTimeout(resolve,50));
+ },apiFactory:async()=>{
+  started=true;
+  assert.equal((await leader.query('SHOW idle_session_timeout')).rows[0].idle_session_timeout,'55s');
+  assert.equal((await leader.query('SHOW statement_timeout')).rows[0].statement_timeout,'5s');
+  controller.abort();return {close(){},async call(){throw new Error('Already aborted');}};
+ }});
+ assert.equal(started,true);assert.ok(waits>0);
+ await Promise.race([ended,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Stale connection did not close')),2000))]);
+ assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid=$1',[oldPid])).rows[0].n,0);
+ }finally{stale.release(true);}
+});
 test('disabled worker calls no API, async API factory closes once on abort and401',async t=>{
  for(const mode of ['disabled','abort','invalid']){
   const f=await fixture(t,{active:mode!=='disabled'});if(!f)return;
