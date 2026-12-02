@@ -8,6 +8,7 @@ const legacyServiceImages = new Set(
 );
 
 function currentServiceImage(image: string): string {
+  if (!image.trim()) return "/logo.png";
   return legacyServiceImages.has(image) ? image.replace(/\.webp$/, "-no-people.webp") : image;
 }
 
