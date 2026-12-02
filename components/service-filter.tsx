@@ -132,7 +132,7 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
               >
                 <Link
                   href={`/services/${service.slug}`}
-                  prefetch
+                  prefetch={false}
                   onClick={() => setSelectedSlug(service.slug)}
                   className="focus-ring relative block aspect-[16/10] shrink-0 overflow-hidden bg-surface"
                 >
@@ -140,8 +140,8 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
                     src={service.image}
                     alt={`${service.title} - услуга СКМ`}
                     fill
-                    priority={index < 2}
-                    loading={index < 2 ? undefined : "lazy"}
+                    priority={index === 0}
+                    loading={index === 0 ? undefined : "lazy"}
                     className="smooth-media object-cover opacity-90 group-hover:opacity-100"
                     sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"
                   />
@@ -154,7 +154,7 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
                 <div className="flex flex-1 flex-col p-5 md:p-6">
                   <Link
                     href={`/services/${service.slug}`}
-                    prefetch
+                    prefetch={false}
                     onClick={() => setSelectedSlug(service.slug)}
                     className="focus-ring rounded-sm"
                   >
@@ -173,7 +173,7 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <Button asChild variant="secondary" className="w-full">
-                        <Link href={`/services/${service.slug}`} prefetch onClick={() => setSelectedSlug(service.slug)}>
+                        <Link href={`/services/${service.slug}`} prefetch={false} onClick={() => setSelectedSlug(service.slug)}>
                           Подробнее
                           <ArrowRight className="btn-arrow h-4 w-4" aria-hidden="true" />
                         </Link>

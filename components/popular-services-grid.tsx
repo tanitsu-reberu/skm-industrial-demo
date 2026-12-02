@@ -21,7 +21,7 @@ export function PopularServicesGrid({ services }: { services: Service[] }) {
           <Link
             key={service.slug}
             href={`/services/${service.slug}`}
-            prefetch
+            prefetch={false}
             data-selected={isSelected ? "true" : "false"}
             onClick={() => setSelectedSlug(service.slug)}
             className="focus-ring smooth-card group flex h-full flex-col rounded-lg border border-border bg-card"

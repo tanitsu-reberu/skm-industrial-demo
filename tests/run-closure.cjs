@@ -212,6 +212,9 @@ async function main() {
       const rewrite=source=>source.replaceAll('skm_site_mail','closure_570e5006_mail').replaceAll('skm_site_maintenance','closure_570e5006_maintenance').replaceAll('DATABASE skm_site','DATABASE closure_570e5006');
       psql(rewrite(fs.readFileSync('deploy/skm-site-mail-grants.sql','utf8')));
       psql(rewrite(fs.readFileSync('deploy/skm-site-maintenance-grants.sql','utf8')));
+      // Migration004 installs Telegram cleanup. Exercise the same additive
+      // grants as deployment, retaining the unrelated-data denials below.
+      psql(rewrite(fs.readFileSync('deploy/skm-site-telegram-mail-grants.sql','utf8')));
       const claim=execFileSync('python',['-c',"import ast,pathlib; t=ast.parse(pathlib.Path('scripts/contact-mailer.py').read_text(encoding='utf-8')); print(next(ast.literal_eval(n.value) for n in t.body if isinstance(n,ast.Assign) and any(isinstance(x,ast.Name) and x.id=='CLAIM' for x in n.targets)))"],{encoding:'utf8'}).replace("SET mail_next_attempt_at = CURRENT_TIMESTAMP + INTERVAL '5 minutes'","SET mail_next_attempt_at = CURRENT_TIMESTAMP + INTERVAL '5 minutes', mail_attempts = mail_attempts + 1, mail_status = 'sending'");
       const claimed=psql('SET ROLE closure_570e5006_mail;'+claim).trim();assert(claimed.includes('id'));
       assert.equal((await db.dbGet('SELECT SUM(mail_attempts) AS total FROM contact_requests')).total,1);

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { dbAll, dbGet } from "@/lib/db";
 import { services as staticServices, type Service, type ServiceCategory } from "@/lib/services";
@@ -91,7 +92,8 @@ export async function getAllServicesForAdmin(): Promise<AdminService[]> {
   return rows.map(rowToService);
 }
 
-export async function getPublicServiceBySlug(slug: string): Promise<AdminService | undefined> {
+// Request-local deduplication for metadata + HTML. No cross-request stale CMS cache.
+export const getPublicServiceBySlug = cache(async (slug: string): Promise<AdminService | undefined> => {
   const row = await dbGet<DbServiceRow>("SELECT * FROM services WHERE slug = ? AND is_active = 1", [slug]);
   return row ? rowToService(row) : undefined;
-}
+});
