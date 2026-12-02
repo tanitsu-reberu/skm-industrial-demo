@@ -10,12 +10,17 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client", "pg", "ssh2"],
   experimental: {
     serverActions: {
-      // До 24 МБ изображений и запас для multipart-обрамления.
+      // Р”Рѕ 24 РњР‘ РёР·РѕР±СЂР°Р¶РµРЅРёР№ Рё Р·Р°РїР°СЃ РґР»СЏ multipart-РѕР±СЂР°РјР»РµРЅРёСЏ.
       bodySizeLimit: "26mb",
     },
   },
   async redirects() {
     return [{
+      source: "/:path*",
+      has: [{ type: "host", value: "www.service-skm.ru" }],
+      destination: "https://service-skm.ru/:path*",
+      permanent: true,
+    }, {
       source: "/services/chistka-i-dezinfekciya-ventilyacii-fankoylov",
       destination: "/services/chistka-ventilyacii-i-fankoylov",
       permanent: true,
@@ -154,7 +159,7 @@ const nextConfig: NextConfig = {
         headers: [immutableAssetCache],
       },
       {
-        // Service worker всегда должен обновляться сразу — без долгого кэша.
+        // Service worker РІСЃРµРіРґР° РґРѕР»Р¶РµРЅ РѕР±РЅРѕРІР»СЏС‚СЊСЃСЏ СЃСЂР°Р·Сѓ вЂ” Р±РµР· РґРѕР»РіРѕРіРѕ РєСЌС€Р°.
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
