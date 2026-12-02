@@ -103,6 +103,17 @@ def animation(kind):
         layers.insert(0, layer('SKM / airflow', [ellipse([256, 256], [48, 48], WHITE), *blades,
                                                ellipse([256, 256], [240, 240], None, WHITE)],
                               rotation=loop([[0], [180], [360]])))
+    # Custom emoji must remain legible inline: no large sticker tile.
+    layers = [item for item in layers if item['nm'] != 'SKM frame']
+    for item in layers:
+        scale = item['ks']['s']
+        if scale['a'] == 0:
+            scale['k'] = [scale['k'][0] * 1.4, scale['k'][1] * 1.4, 100]
+        else:
+            for keyframe in scale['k']:
+                for name in ('s', 'e'):
+                    if name in keyframe:
+                        keyframe[name] = [keyframe[name][0] * 1.4, keyframe[name][1] * 1.4, 100]
     for index, item in enumerate(layers):
         item['ind'] = index + 1
     return {'tgs': 1, 'v': '5.7.4', 'fr': 60, 'ip': 0, 'op': 120, 'w': 512, 'h': 512,
@@ -121,7 +132,7 @@ def main():
         file = OUT / (name + '.tgs')
         file.write_bytes(data)
         files.append({'file': file.name, 'kind': kind, 'emoji': emoji, 'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)})
-    (OUT / 'manifest.json').write_text(json.dumps({'format': 'tgs', 'fps': 60, 'frames': 120, 'canvas': [512, 512], 'files': files}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (OUT / 'manifest.json').write_text(json.dumps({'format': 'tgs', 'type': 'custom_emoji', 'fps': 60, 'frames': 120, 'canvas': [512, 512], 'files': files}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

@@ -55,8 +55,8 @@ test('disabled worker calls no API, async API factory closes once on abort and40
 });
 test('owner sticker publishing uses six approved animated assets and rechecks auth before create',async t=>{
  const f=await fixture(t);if(!f)return;const calls=[];
- let createdPack=false;const api={async call(method,payload){calls.push([method,payload]);if(method==='getStickerSet'){if(!createdPack)throw new BotApiError('TELEGRAM_STICKER_SET_NOT_FOUND');return {name:payload.name,stickers:acceptedStickers.map((_,index)=>({is_animated:true,file_id:'fixture_animated_'+index}))};}if(method==='createNewStickerSet')createdPack=true;return true;}};
- const result=await publishOwnerStickers(f.store,api,f.context);assert.ok(result.url.startsWith('https://t.me/addstickers/'));
+ let createdPack=false;const api={async call(method,payload){calls.push([method,payload]);if(method==='getStickerSet'){if(!createdPack)throw new BotApiError('TELEGRAM_STICKER_SET_NOT_FOUND');return {name:payload.name,sticker_type:'custom_emoji',stickers:acceptedStickers.map(([,emoji],index)=>({is_animated:true,file_id:'fixture_animated_'+index,custom_emoji_id:String(100000+index),emoji}))};}if(method==='createNewStickerSet')createdPack=true;return true;}};
+ const result=await publishOwnerStickers(f.store,api,f.context);assert.ok(result.url.startsWith('https://t.me/addemoji/'));
  const create=calls.find(([method])=>method==='createNewStickerSet')[1];assert.equal(create.stickers.length,6);assert.ok(create.name.endsWith('_by_synthetic_skm_bot'));
  assert.equal(create.stickers[5].sticker,'attach://sticker5');assert.ok(create.stickers.every(item=>item.format==='animated'));assert.equal(acceptedStickers.length,6);
  assert.ok(stickerSetName('a'.repeat(36),'a'.repeat(32)).length<=64);
