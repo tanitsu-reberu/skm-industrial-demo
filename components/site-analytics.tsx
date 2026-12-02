@@ -34,6 +34,12 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
     if (!publicPath || choice !== "allow") return;
     let active = true;
     let initialized = false;
+    const pendingGoals: string[] = [];
+    const trackGoal = (name: string) => {
+      if (!active) return;
+      if (initialized) window.ym?.(metrikaId, "reachGoal", name);
+      else if (pendingGoals.length < 10) pendingGoals.push(name);
+    };
     const ym: Metrika = window.ym ?? Object.assign((...args: unknown[]) => { ym.a?.push(args); }, { a: [] as unknown[][], l: Date.now() });
     window.ym = ym;
     const script = document.createElement("script");
@@ -46,23 +52,25 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
       window.ym?.(metrikaId, "init", { defer: true, url: `https://service-skm.ru${publicPath}`, referrer: "", webvisor: false, clickmap: false, trackLinks: false, trackHash: false, ecommerce: false, accurateTrackBounce: false, sendTitle: false, disableYtm: true });
       window.ym?.(metrikaId, "hit", `https://service-skm.ru${publicPath}`, { title: "", referer: "" });
       initialized = true;
+      for (const name of pendingGoals.splice(0)) trackGoal(name);
     };
     const goal = (event: Event) => {
-      if (active && initialized && event instanceof CustomEvent && isAnalyticsGoal(event.detail)) {
-        window.ym?.(metrikaId, "reachGoal", event.detail);
+      if (active && event instanceof CustomEvent && isAnalyticsGoal(event.detail)) {
+        trackGoal(event.detail);
       }
     };
     const click = (event: MouseEvent) => {
-      if (!active || !initialized || !(event.target instanceof Element)) return;
+      if (!active || !(event.target instanceof Element)) return;
       const link = event.target.closest("a[href]");
       const name = contactLinkGoal(link?.getAttribute("href") ?? "");
-      if (name) window.ym?.(metrikaId, "reachGoal", name);
+      if (name) trackGoal(name);
     };
     window.addEventListener(analyticsGoalEvent, goal);
     document.addEventListener("click", click, true);
     document.head.appendChild(script);
     return () => {
       active = false;
+      pendingGoals.length = 0;
       script.onload = null;
       script.remove();
       window.removeEventListener(analyticsGoalEvent, goal);
