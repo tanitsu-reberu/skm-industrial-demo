@@ -10,14 +10,9 @@ function siteUrl() {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = siteUrl();
 
-  // Услуги берём из БД; при сбое не подставляем статический каталог,
-  // чтобы скрытые или удалённые услуги не попадали в sitemap.
-  let services: Array<{ slug: string; updatedAt: string }> = [];
-  try {
-    services = await getPublicServices();
-  } catch {
-    services = [];
-  }
+  // A database outage must be an HTTP failure, never a successful truncated map.
+  // An intentionally empty catalogue still returns the base public pages.
+  const services = await getPublicServices();
 
   return [
     {
