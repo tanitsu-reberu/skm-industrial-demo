@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 export const dynamic = "force-dynamic";
 import { Manrope } from "next/font/google";
 import { Header } from "@/components/header";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { JsonLd } from "@/components/json-ld";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
@@ -96,6 +97,7 @@ export default async function RootLayout({
         </div>
         <MobileBottomNav />
         <ServiceWorkerRegistrar />
+        <SiteAnalytics nonce={requestHeaders.get("x-nonce") ?? ""} />
         <JsonLd data={organizationJsonLd()} /></>}
       </body>
     </html>

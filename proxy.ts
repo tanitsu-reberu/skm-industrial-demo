@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { allowsAdminNetwork } from "@/lib/admin-network";
+import { analyticsPath } from "@/lib/analytics-policy";
 
 const SESSION_COOKIE_NAME = "skm_session";
 
@@ -101,7 +102,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${miniShell ? ' https://telegram.org' : ''}; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors ${miniShell ? "'self' https://web.telegram.org" : "'none'"}; form-action 'self'; upgrade-insecure-requests`;
+  const analyticsConnections = analyticsPath(pathname) !== null ? " https://mc.yandex.ru https://mc.yandex.com" : "";
+  const policy = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${miniShell ? ' https://telegram.org' : ''}; style-src 'self' 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:${analyticsConnections}; font-src 'self'; connect-src 'self'${analyticsConnections}; worker-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors ${miniShell ? "'self' https://web.telegram.org" : "'none'"}; form-action 'self'; upgrade-insecure-requests`;
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
