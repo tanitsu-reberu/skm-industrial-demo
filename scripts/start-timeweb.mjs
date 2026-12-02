@@ -6,7 +6,10 @@ import pg from "pg";
 import { startDatabaseBridge } from "./timeweb-db-bridge.mjs";
 import { loadTimewebGeo, timewebIngress } from "./timeweb-geo.mjs";
 
-const postgresUrl = "postgresql://skm_site@127.0.0.1:15432/skm_site?sslmode=disable";
+// Production keeps the fixed local bridge URL. A separate staging app can opt
+// into the isolated database without changing production settings.
+const postgresUrl = process.env.SKM_TIMEWEB_DATABASE_URL ??
+  "postgresql://skm_site@127.0.0.1:15432/skm_site?sslmode=disable";
 const nextPort = 15433;
 const publicPort = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(publicPort) || publicPort < 1 || publicPort > 65535 || [15432, nextPort].includes(publicPort)) {
