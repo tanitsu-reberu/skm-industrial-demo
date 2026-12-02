@@ -111,7 +111,10 @@ test('all maintained page/layout segment overrides preserve the root request-tim
 });
 
 test('contacts receives a fresh nonce matching request/response CSP without relaxing script/style policy', async () => {
-  const { proxy } = load('proxy.ts', { '@/lib/admin-network': { allowsAdminNetwork: () => false } });
+  const { proxy } = load('proxy.ts', {
+    '@/lib/admin-network': { allowsAdminNetwork: () => false },
+    '@/lib/analytics-policy': load('lib/analytics-policy.ts', {}),
+  });
   const nonces = [];
   for (let index = 0; index < 2; index++) {
     const response = await proxy(new NextRequest('https://ui-fixture.invalid/contacts', {

@@ -64,12 +64,7 @@ export default async function HomePage() {
                 className="hero-stagger tablet-hero-title font-display text-[2.35rem] font-semibold leading-[1.05] text-white sm:text-5xl md:text-[2.75rem] lg:text-7xl"
                 style={{ animationDelay: "75ms" }}
               >
-                <TypewriterText
-                  text="Монтаж и обслуживание вентиляции и холодоснабжения в Москве."
-                  speedMs={13}
-                  maxDurationMs={600}
-                  delayMs={40}
-                />
+                Монтаж и обслуживание вентиляции и холодоснабжения в Москве.
               </h1>
               <p
                 className="hero-stagger mt-5 max-w-2xl text-[1.02rem] leading-8 text-muted sm:mt-6 sm:text-lg"

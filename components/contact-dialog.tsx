@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { createContactRequestAction, type ActionResult } from "@/lib/actions";
 import { contactConsentPath, contactConsentVersion, contactRequestsEnabled, privacyConsentField, privacyConsentMessage } from "@/lib/privacy-policy";
 import { siteConfig } from "@/lib/site-config";
+import { announceAnalyticsGoal } from "@/lib/analytics-events";
 
 type ContactDialogProps = {
   children: ReactNode;
@@ -35,6 +36,7 @@ function ContactRequestForm({ serviceTitle }: Pick<ContactDialogProps, "serviceT
         const response = await createContactRequestAction(data);
         setResult(response);
         if (response.ok) {
+          announceAnalyticsGoal("contact_request_success");
           form.reset();
           setConsentChecked(false);
         }

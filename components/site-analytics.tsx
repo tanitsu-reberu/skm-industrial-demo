@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { analyticsConsentKey, analyticsPath, metrikaId } from "@/lib/analytics-policy";
+import { analyticsGoalEvent, contactLinkGoal, isAnalyticsGoal } from "@/lib/analytics-events";
 
 type Metrika = ((...args: unknown[]) => void) & { a?: unknown[][]; l?: number };
 declare global { interface Window { ym?: Metrika } }
@@ -25,8 +26,14 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
   }, []);
 
   useEffect(() => {
+    // A client-side navigation must not retain a third-party library in admin.
+    if (!publicPath && window.ym) {
+      window.location.reload();
+      return;
+    }
     if (!publicPath || choice !== "allow") return;
     let active = true;
+    let initialized = false;
     const ym: Metrika = window.ym ?? Object.assign((...args: unknown[]) => { ym.a?.push(args); }, { a: [] as unknown[][], l: Date.now() });
     window.ym = ym;
     const script = document.createElement("script");
@@ -36,15 +43,31 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
     script.referrerPolicy = "no-referrer";
     script.onload = () => {
       if (!active) return;
-      ym(metrikaId, "init", { defer: true, webvisor: false, clickmap: false, trackLinks: false, trackHash: false, ecommerce: false, accurateTrackBounce: false, sendTitle: false, disableYtm: true });
-      ym(metrikaId, "hit", `https://service-skm.ru${publicPath}`, { title: "", referer: "" });
+      window.ym?.(metrikaId, "init", { defer: true, url: `https://service-skm.ru${publicPath}`, referrer: "", webvisor: false, clickmap: false, trackLinks: false, trackHash: false, ecommerce: false, accurateTrackBounce: false, sendTitle: false, disableYtm: true });
+      window.ym?.(metrikaId, "hit", `https://service-skm.ru${publicPath}`, { title: "", referer: "" });
+      initialized = true;
     };
+    const goal = (event: Event) => {
+      if (active && initialized && event instanceof CustomEvent && isAnalyticsGoal(event.detail)) {
+        window.ym?.(metrikaId, "reachGoal", event.detail);
+      }
+    };
+    const click = (event: MouseEvent) => {
+      if (!active || !initialized || !(event.target instanceof Element)) return;
+      const link = event.target.closest("a[href]");
+      const name = contactLinkGoal(link?.getAttribute("href") ?? "");
+      if (name) window.ym?.(metrikaId, "reachGoal", name);
+    };
+    window.addEventListener(analyticsGoalEvent, goal);
+    document.addEventListener("click", click, true);
     document.head.appendChild(script);
     return () => {
       active = false;
       script.onload = null;
       script.remove();
-      ym(metrikaId, "destruct");
+      window.removeEventListener(analyticsGoalEvent, goal);
+      document.removeEventListener("click", click, true);
+      if (initialized) window.ym?.(metrikaId, "destruct");
     };
   }, [choice, nonce, publicPath]);
 
@@ -53,7 +76,7 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
     setChoice(value);
     setSettings(false);
     // Reload on withdrawal to remove the third-party library from this document.
-    if (choice === "allow" && value === "deny") window.location.reload();
+    if (value === "deny" && window.ym) window.location.reload();
   }
 
   if (!ready || !publicPath) return null;
