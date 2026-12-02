@@ -9,11 +9,10 @@ function siteUrl() {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = siteUrl();
-  const now = new Date();
 
   // Услуги берём из БД; при сбое не подставляем статический каталог,
   // чтобы скрытые или удалённые услуги не попадали в sitemap.
-  let services: Array<{ slug: string }> = [];
+  let services: Array<{ slug: string; updatedAt: string }> = [];
   try {
     services = await getPublicServices();
   } catch {
@@ -23,31 +22,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     {
       url: baseUrl,
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
       url: `${baseUrl}/services`,
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/contacts`,
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${baseUrl}/politika`,
-      lastModified: now,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     ...services.map((service) => ({
       url: `${baseUrl}/services/${service.slug}`,
-      lastModified: now,
+      ...(service.updatedAt && Number.isFinite(Date.parse(service.updatedAt)) ? { lastModified: new Date(service.updatedAt) } : {}),
       changeFrequency: "monthly" as const,
       priority: 0.75,
     })),

@@ -64,7 +64,7 @@ export function serviceJsonLd(service: {
     name: service.title,
     description: service.shortDescription,
     url: `${siteUrl}/services/${service.slug}`,
-    image: `${siteUrl}${service.image}`,
+    image: new URL(service.image, siteUrl).href,
     provider: {
       "@id": `${siteUrl}/#organization`,
     },
@@ -72,8 +72,10 @@ export function serviceJsonLd(service: {
       "@type": "Offer",
       price: service.price,
       priceCurrency: "RUB",
+      url: `${siteUrl}/services/${service.slug}`,
       priceSpecification: {
         "@type": "PriceSpecification",
+        minPrice: service.price,
         price: service.price,
         priceCurrency: "RUB",
       },

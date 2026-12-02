@@ -206,6 +206,41 @@ def load_notifications(now):
     return state["active"]
 
 
+LABELS = {
+    "status_missing": "Нет сведений о резервной копии",
+    "status_invalid": "Не удалось проверить сведения о резервной копии",
+    "backup_failed": "Создание резервной копии",
+    "backup_running": "Превышено время создания копии",
+    "backup_stale": "Свежесть резервной копии",
+    "restore_stale": "Давность проверки восстановления",
+    "disk_free": "Свободное место на диске",
+    "maintenance_missing": "Нет сведений об обслуживании хранилища",
+    "maintenance_failed": "Обслуживание хранилища копий",
+    "maintenance_invalid": "Проверка сведений об обслуживании",
+    "maintenance_stale": "Давность обслуживания хранилища",
+    "selftest": "Тест доставки уведомлений",
+    "unit_0": "Служба создания внешних резервных копий",
+    "unit_1": "Расписание создания внешних резервных копий",
+    "unit_2": "Служба обслуживания хранилища резервных копий",
+    "unit_3": "Расписание обслуживания хранилища резервных копий",
+}
+
+
+def notification_text(events):
+    require(bool(events), "empty_events")
+    lines = []
+    statuses = {"requested": "проверка запрошена", "recovered": "работа восстановлена", "warning": "требуется внимание", "critical": "ошибка — требуется проверка"}
+    for event in events:
+        category, state = event.split(":", 1)
+        require(category in LABELS and state in statuses, "invalid_event")
+        lines.append(LABELS[category] + ": " + statuses[state] + ".")
+    recovered = all(event.endswith(":recovered") for event in events)
+    subject = "Резервные копии СКМ: " + ("работа восстановлена" if recovered else "требуется проверка")
+    body = subject + "\n\n" + "\n".join(lines)
+    body += "\n\nЭто уведомление об изменении состояния проверок. Восстановление службы само по себе не подтверждает создание новой копии.\n"
+    return subject, body
+
+
 def send(events):
     config = read_json(CONFIG, owner=0)
     require(
@@ -228,8 +263,9 @@ def send(events):
     message = EmailMessage()
     message["From"] = config["smtp_user"]
     message["To"] = RECIPIENT
-    message["Subject"] = "SKM backup health"
-    message.set_content("SKM backup health\n" + "\n".join(events) + "\n")
+    subject, body = notification_text(events)
+    message["Subject"] = subject
+    message.set_content(body)
     context = ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     with smtplib.SMTP_SSL("smtp.yandex.ru", 465, context=context, timeout=20) as smtp:

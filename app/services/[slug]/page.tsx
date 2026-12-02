@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock3 } from "lucide-react";
@@ -9,20 +10,16 @@ import { PageTransition } from "@/components/page-transition";
 import { TypewriterText } from "@/components/typewriter-text";
 import { Badge } from "@/components/ui/badge";
 import { services } from "@/lib/services";
-import { getPublicServiceBySlug } from "@/lib/services-db";
+import { getPublicServices, getPublicServiceBySlug } from "@/lib/services-db";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/structured-data";
 import { formatMoney } from "@/lib/utils";
-import { serviceSearchPhrases } from "@/lib/seo";
+import { serviceSeo } from "@/lib/seo";
 
 export const dynamicParams = true;
 export const revalidate = 300;
 
 export function generateStaticParams() {
   return services.map((service) => ({ slug: service.slug }));
-}
-
-function limitMeta(value: string, maxLength: number) {
-  return value.length > maxLength ? `${value.slice(0, maxLength - 1).trim()}…` : value;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -39,19 +36,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     };
   }
 
-  const title = limitMeta(service.seoTitle || `${service.title} в Москве | СКМ`, 75);
-  const description = limitMeta(
-    service.seoDescription ||
-      `${service.shortDescription} Москва и Московская область. Смета и договор — ООО «СКМ».`,
-    160,
-  );
+  const { title, description, keywords, canonical } = serviceSeo(service);
 
   return {
     title,
     description,
-    keywords: service.seoKeywords || serviceSearchPhrases[service.slug],
+    keywords,
     alternates: {
-      canonical: `/services/${service.slug}`,
+      canonical,
     },
     openGraph: {
       title,
@@ -60,8 +52,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       images: [
         {
           url: service.image,
-          width: 1200,
-          height: 630,
           alt: `${service.title} - СКМ`,
         },
       ],
@@ -73,6 +63,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const service = await getPublicServiceBySlug(slug);
   if (!service) notFound();
+  const related = (await getPublicServices()).filter(item => item.slug !== slug)
+    .sort((a, b) => Number(b.category === service.category) - Number(a.category === service.category)).slice(0, 3);
 
   const breadcrumbItems = [
     { label: "Главная", href: "/" },
@@ -159,6 +151,12 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             ))}
           </div>
         </section>
+        {related.length > 0 && <section className="mt-10" aria-label="Другие услуги">
+          <h2 className="font-display text-2xl font-semibold">Другие услуги СКМ</h2>
+          <ul className="mt-4 grid gap-3 md:grid-cols-3">{related.map(item =>
+            <li key={item.slug}><Link className="block rounded-lg border border-border p-4 hover:border-primary" href={`/services/${item.slug}`}>{item.title}</Link></li>
+          )}</ul>
+        </section>}
       </main>
     </PageTransition>
   );

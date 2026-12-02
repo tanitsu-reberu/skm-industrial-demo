@@ -106,6 +106,16 @@ class HealthTests(unittest.TestCase):
             health.notice_plan(active, {}, NOW + 1), (["backup_stale:recovered"], {})
         )
 
+    def test_human_recovery_notice_does_not_claim_new_backup(self):
+        subject, body = health.notification_text(["unit_0:recovered"])
+        self.assertIn("работа восстановлена", subject)
+        self.assertIn("Служба создания внешних резервных копий", body)
+        self.assertNotIn("unit_0", body)
+        self.assertIn("не подтверждает создание новой копии", body)
+        subject, body = health.notification_text(["unit_0:recovered", "backup_stale:critical"])
+        self.assertIn("требуется проверка", subject)
+        self.assertIn("Свежесть резервной копии", body)
+
     def test_unit_failure_and_inactive_timer(self):
         healthy = b"LoadState=loaded\nActiveState=inactive\nResult=success\nExecMainStatus=0\n"
         with patch.object(health, "run", return_value=healthy):

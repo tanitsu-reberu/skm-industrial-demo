@@ -18,3 +18,29 @@ export const siteSearchPhrases = [
   "монтаж вентиляции", "обслуживание вентиляции", "ремонт вентиляции", "ремонт чиллеров",
   "обслуживание чиллеров", "монтаж фанкойлов", "обслуживание фанкойлов", "холодоснабжение",
 ];
+
+
+// A single rendering policy covers existing records and newly created services.
+// Explicit editorial values remain authoritative; empty fields use current content.
+export function serviceSeo(service: {
+  title: string; shortDescription: string; category?: string; slug: string;
+  seoTitle?: string; seoDescription?: string; seoKeywords?: string;
+}) {
+  const clean = (value: string) => value.replace(/\s+/g, " ").trim();
+  const limit = (value: string, maximum: number) => {
+    const text = clean(value);
+    if (text.length <= maximum) return text;
+    const prefix = text.slice(0, maximum - 1);
+    const space = prefix.lastIndexOf(" ");
+    return prefix.slice(0, space > maximum * 0.6 ? space : prefix.length).trimEnd() + "…";
+  };
+  const title = limit(service.seoTitle || `${service.title} в Москве | СКМ`, 70);
+  const description = limit(service.seoDescription ||
+    `${service.shortDescription} Москва и Московская область. Состав работ, сроки и стоимость уточняем по заявке.`, 160);
+  return {
+    title, description,
+    keywords: service.seoKeywords || serviceSearchPhrases[service.slug] ||
+      [service.title, `${service.title} Москва`, service.category || "СКМ"],
+    canonical: `/services/${service.slug}`,
+  };
+}

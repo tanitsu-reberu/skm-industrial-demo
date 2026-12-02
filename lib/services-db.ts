@@ -41,6 +41,7 @@ export type AdminService = Service & {
   seoKeywords: string;
   isActive: boolean;
   sortOrder: number;
+  updatedAt: string;
 };
 
 function parseJsonArray(raw: string): string[] {
@@ -71,6 +72,7 @@ export function rowToService(row: DbServiceRow): AdminService {
     seoKeywords: row.seo_keywords,
     isActive: row.is_active === 1,
     sortOrder: row.sort_order,
+    updatedAt: row.updated_at,
   };
 }
 
