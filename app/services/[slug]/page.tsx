@@ -14,6 +14,7 @@ import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/structured-data";
 import { formatMoney } from "@/lib/utils";
 import { serviceSeo } from "@/lib/seo";
 import { serviceGuide } from "@/lib/service-guides";
+import { articles } from "@/lib/articles";
 
 export const dynamicParams = true;
 export const revalidate = 300;
@@ -186,6 +187,10 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
           <ul className="mt-4 grid gap-3 md:grid-cols-3">{related.map(item =>
             <li key={item.slug}><Link className="block rounded-lg border border-border p-4 hover:border-primary" href={`/services/${item.slug}`}>{item.title}</Link></li>
           )}</ul>
+        </section>}
+        {articles.some(article=>article.serviceSlugs.includes(slug))&&<section className="mt-10" aria-label="Полезное по этой услуге">
+          <h2 className="font-display text-2xl font-semibold">Полезное по этой услуге</h2>
+          <ul className="mt-4 space-y-3">{articles.filter(article=>article.serviceSlugs.includes(slug)).map(article=><li key={article.slug}><Link href={`/polezno/${article.slug}`} prefetch={false} className="focus-ring inline-flex min-h-11 items-center underline underline-offset-4">{article.title}</Link></li>)}</ul>
         </section>}
       </main>
     </PageTransition>

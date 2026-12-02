@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getPublicServices } from "@/lib/services-db";
+import { articles } from "@/lib/articles";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.7,
     },
+    { url: `${baseUrl}/polezno`, changeFrequency: "monthly", priority: 0.6 },
+    ...articles.map(article => ({ url: `${baseUrl}/polezno/${article.slug}`, lastModified: new Date(article.published), changeFrequency: "monthly" as const, priority: 0.6 })),
     {
       url: `${baseUrl}/politika`,
       changeFrequency: "yearly",

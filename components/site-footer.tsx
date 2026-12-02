@@ -20,6 +20,7 @@ export function SiteFooter() {
           </p>
         </div>
         <div className="flex flex-col gap-2 text-sm sm:items-end">
+          <Link href="/polezno" prefetch={false} className="inline-flex min-h-11 items-center text-muted transition hover:text-white">Полезные материалы</Link>
           <Link href="/contacts" className="inline-flex min-h-11 items-center text-muted transition hover:text-white">
             Контакты и реквизиты
           </Link>
