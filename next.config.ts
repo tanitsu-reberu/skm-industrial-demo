@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client", "pg", "ssh2"],
   experimental: {
     serverActions: {
-      // Р”Рѕ 24 РњР‘ РёР·РѕР±СЂР°Р¶РµРЅРёР№ Рё Р·Р°РїР°СЃ РґР»СЏ multipart-РѕР±СЂР°РјР»РµРЅРёСЏ.
+      // До 24 МБ изображений и запас для multipart-обрамления.
       bodySizeLimit: "26mb",
     },
   },
@@ -159,7 +159,7 @@ const nextConfig: NextConfig = {
         headers: [immutableAssetCache],
       },
       {
-        // Service worker РІСЃРµРіРґР° РґРѕР»Р¶РµРЅ РѕР±РЅРѕРІР»СЏС‚СЊСЃСЏ СЃСЂР°Р·Сѓ вЂ” Р±РµР· РґРѕР»РіРѕРіРѕ РєСЌС€Р°.
+        // Service worker всегда должен обновляться сразу — без долгого кэша.
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
