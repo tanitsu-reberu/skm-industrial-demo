@@ -98,6 +98,7 @@ async function main() {
     await check('dedicated upload route enforces same-origin and admin gate', async () => {
       assert.equal(load('next.config.ts').default.experimental.serverActions.bodySizeLimit, '1mb');
       const before = await count();
+      const beforeEvents = (await db.dbGet("SELECT COUNT(*) AS n FROM admin_security_events WHERE event_type='service.upload' AND actor_id=?", [admin.id])).n;
       const rejected = await uploadRoute.POST(await uploadRequest(uploadForm([file(images[0])]), 'https://evil.test'));
       assert.equal(rejected.status, 403);
       const accepted = await uploadRoute.POST(await uploadRequest(uploadForm([file(images[0])])));
@@ -106,6 +107,8 @@ async function main() {
       assert.equal(payload.ok, true);
       assert.equal(payload.urls.length, 1);
       assert.equal(await count(), before + 1);
+      const afterEvents = (await db.dbGet("SELECT COUNT(*) AS n FROM admin_security_events WHERE event_type='service.upload' AND actor_id=?", [admin.id])).n;
+      assert.equal(Number(afterEvents), Number(beforeEvents) + 1);
       await db.dbRun('DELETE FROM service_uploads WHERE id=?', [payload.urls[0].split('/').at(-1)]);
       assert.equal(await count(), before);
     });

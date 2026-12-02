@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hasAdminPanelAccess } from "@/lib/auth";
+import { recordSecurityEvent } from "@/lib/security-events";
 import { MAX_UPLOAD_BATCH_BYTES, storeServiceImages, UploadError } from "@/lib/uploads";
 
 export const runtime = "nodejs";
@@ -59,6 +60,7 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData();
     const urls = await storeServiceImages(form.getAll("files"), admin.id);
+    await recordSecurityEvent("service.upload", "success", admin.id, urls.length);
     return json({ ok: true, urls, message: `Загружено файлов: ${urls.length}` });
   } catch (error) {
     if (error instanceof UploadError) return json({ ok: false, message: error.message }, 422);
