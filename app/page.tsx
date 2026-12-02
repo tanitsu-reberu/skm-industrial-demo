@@ -66,9 +66,9 @@ export default async function HomePage() {
               >
                 <TypewriterText
                   text="Монтаж и обслуживание вентиляции и холодоснабжения в Москве."
-                  speedMs={26}
-                  maxDurationMs={1200}
-                  delayMs={140}
+                  speedMs={13}
+                  maxDurationMs={600}
+                  delayMs={40}
                 />
               </h1>
               <p
