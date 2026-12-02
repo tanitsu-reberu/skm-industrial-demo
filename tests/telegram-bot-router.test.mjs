@@ -103,3 +103,16 @@ test('text logout remains available; stale button cannot revoke a later genuine 
     assert.deepEqual((await f.pool.query('SELECT session_id,auth_generation FROM telegram_auth_state')).rows[0],before);
   }
 });
+
+test('opening keeps request new; only explicit receipt button acknowledges displayed activity',async t=>{
+  const f=await fixture(t);if(!f)return;const api=apiFixture();const id=await f.contact();
+  await handleBotUpdate(f.store,api,message('/open '+id));
+  const opened=lastSend(api);
+  assert.equal((await f.pool.query('SELECT read_through_seq FROM contact_conversations WHERE contact_id=$1',[id])).rows[0].read_through_seq,'0');
+  const button=opened.payload.reply_markup.inline_keyboard.flat().find(b=>b.text==='Прочитано');
+  assert.ok(button);
+  await handleBotUpdate(f.store,api,callback(button.callback_data,opened));
+  const row=(await f.pool.query('SELECT read_through_seq,activity_seq FROM contact_conversations WHERE contact_id=$1',[id])).rows[0];
+  assert.equal(row.read_through_seq,row.activity_seq);
+  assert.match(lastSend(api).payload.text,/зафиксировано/);
+});

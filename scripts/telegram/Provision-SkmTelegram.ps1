@@ -275,8 +275,8 @@ function Invoke-SkmOwnerProvision {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    if ($args.Count -ne 0 -or [Console]::IsInputRedirected) { throw 'INTERACTIVE_TERMINAL_REQUIRED' }
+    if (@($MyInvocation.UnboundArguments).Count -ne 0 -or [Console]::IsInputRedirected) { throw 'INTERACTIVE_TERMINAL_REQUIRED' }
     Add-Type -AssemblyName System.Net.Http
     try { Write-Output (Invoke-SkmOwnerProvision -UseSavedToken:$UseSavedToken) }
-    catch { Write-Output 'PROVISION_NOT_CONFIRMED_OR_EGRESS_NOT_REGISTERED'; exit 1 }
+    catch { $safeCode = $_.Exception.Message; if ($safeCode -notmatch '^(INPUT_REJECTED|SAVED_TOKEN_UNAVAILABLE|PROVISION_UNCONFIRMED|PROVISION_REJECTED|REDIRECT_REJECTED|RESPONSE_REJECTED|DESTINATION_REJECTED|EGRESS_[A-Z_]+)$') { $safeCode = 'LOCAL_OR_NETWORK_ERROR' }; Write-Output ('PROVISION_NOT_CONFIRMED: '+$safeCode); exit 1 }
 }

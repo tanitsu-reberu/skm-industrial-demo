@@ -28,6 +28,26 @@ class Connection:
         if 'SELECT 1 FROM mailbox_sync_state' in sql:return Result([{'value':1}])
         return Result()
 class ImapTests(unittest.TestCase):
+    def test_html_only_reply_excludes_active_markup_and_quoted_original(self):
+        raw = ('Content-Type: text/html; charset=utf-8\r\nAuto-Submitted: no\r\n\r\n'
+               '<html><head><style>hidden</style></head><body><div>Ответ принят &amp; проверен</div>'
+               '<script>danger()</script><blockquote>Старое письмо</blockquote>'
+               '<div class="gmail_quote">Другой старый текст</div></body></html>').encode()
+        self.assertEqual(imap.human_body(parse_message(raw)), 'Ответ принят & проверен')
+
+    def test_html_reply_plain_preference_attachment_and_system_guards(self):
+        from email.message import EmailMessage
+        message = EmailMessage()
+        message.set_content('Обычный ответ')
+        message.add_alternative('<p>HTML ответ</p>', subtype='html')
+        self.assertEqual(imap.human_body(message), 'Обычный ответ')
+        message.set_payload(message.get_payload()[1:])
+        self.assertEqual(imap.human_body(message), 'HTML ответ')
+        message['Auto-Submitted'] = 'auto-replied'
+        self.assertEqual(imap.human_body(message), '')
+        attached = parse_message(b'Content-Type: text/html\r\nContent-Disposition: attachment\r\n\r\n<p>Attachment</p>')
+        self.assertEqual(imap.human_body(attached), '')
+
     def test_conflicting_message_ids_reach_transactional_sql_arbiter_without_client_dedup(self):
         class Threads(Connection):
             def execute(self, sql, args=()):

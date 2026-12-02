@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Check, Mail } from "lucide-react";
 import { useSession } from "./session-provider";
 import { ApiError } from "./api-client";
@@ -12,6 +12,17 @@ export function ThreadHistory({ id, initial }: { id: string; initial: HistoryPag
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const box = useRef<HTMLDivElement | null>(null); const anchor = useRef<{ height: number; top: number } | null>(null);
   useLayoutEffect(() => { if (box.current && anchor.current) { box.current.scrollTop = anchor.current.top + box.current.scrollHeight - anchor.current.height; anchor.current = null; } }, [page]);
+  useEffect(() => {
+    setPage(old => {
+      if (initial.items.length && old.items.length && !initial.items.some(item => old.items.some(previous => previous.id === item.id))) return initial;
+      const updates = new Map(initial.items.map(item => [item.id, item]));
+      const items = old.items.map(item => updates.get(item.id) ?? item);
+      const ids = new Set(items.map(item => item.id));
+      items.push(...initial.items.filter(item => !ids.has(item.id)));
+      items.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
+      return { items, next_cursor: old.items.length ? old.next_cursor : initial.next_cursor };
+    });
+  }, [initial]);
   async function older() {
     if (busy || !page.next_cursor) return; setBusy(true); setError("");
     try { const result = await api.history(id, page.next_cursor); if (box.current) anchor.current = { height: box.current.scrollHeight, top: box.current.scrollTop };

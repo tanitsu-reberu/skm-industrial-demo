@@ -22,10 +22,10 @@ test('disabled worker calls no API, async API factory closes once on abort and40
 });
 test('owner sticker publishing uses six approved static assets and rechecks auth before create',async t=>{
  const f=await fixture(t);if(!f)return;const calls=[];
- const api={async call(method,payload){calls.push([method,payload]);if(method==='getStickerSet')throw new Error('synthetic absent pack');return true;}};
+ let createdPack=false;const api={async call(method,payload){calls.push([method,payload]);if(method==='getStickerSet'){if(!createdPack)throw new BotApiError('TELEGRAM_STICKER_SET_NOT_FOUND');return {name:payload.name,stickers:acceptedStickers};}if(method==='createNewStickerSet')createdPack=true;return true;}};
  const result=await publishOwnerStickers(f.store,api,f.context);assert.ok(result.url.startsWith('https://t.me/addstickers/'));
  const create=calls.find(([method])=>method==='createNewStickerSet')[1];assert.equal(create.stickers.length,6);assert.ok(create.name.endsWith('_by_synthetic_skm_bot'));
- assert.equal(create.stickers[5].sticker,'https://service-skm.ru/telegram/assets/png/06-session-closed.png');assert.equal(acceptedStickers.length,6);
+ assert.equal(create.stickers[5].sticker,'https://service-skm.ru/telegram/assets/webp/06-session-closed.webp');assert.equal(acceptedStickers.length,6);
  assert.ok(stickerSetName('a'.repeat(36),'a'.repeat(32)).length<=64);
  let created=false;
  await assert.rejects(publishOwnerStickers(f.store,{async call(method){if(method==='getStickerSet'){await logoutTelegram(f.store,f.context);return null;}created=true;}},f.context),{code:'AUTH_EXPIRED'});
@@ -82,7 +82,7 @@ test('new leader reclaims expired notification claim and manual-Sent event rende
  const event=(await claimNotifications(f.store,'8')).find(row=>row.event_type==='answered');assert.ok(event.observed_message_id);
  await f.pool.query("SELECT skm_mail_observe('i@ooo-skmoscow.ru','Sent',1,2,'<manual2@fixture.invalid>','digest2','sent_observed',$1,'Later unrelated answer','<skm-contact-1@service-skm.ru>','outbound')",[id]);
  const sent=[];await dispatchNotification(f.store,{async call(method,payload){sent.push(payload.text);return {message_id:123};}},event,'8');
- assert.ok(sent.join('\n').includes('First exact answer'));assert.ok(!sent.join('\n').includes('Later unrelated answer'));
+ assert.match(sent.join('\n'),/Имя: Synthetic/);assert.match(sent.join('\n'),/Почта: client@fixture.invalid/);assert.match(sent.join('\n'),/Ответ:/);assert.ok(sent.join('\n').includes('First exact answer'));assert.ok(!sent.join('\n').includes('Later unrelated answer'));
  assert.equal((await f.pool.query('SELECT read_through_seq FROM contact_conversations WHERE contact_id=$1',[id])).rows[0].read_through_seq,'0');
 });
 

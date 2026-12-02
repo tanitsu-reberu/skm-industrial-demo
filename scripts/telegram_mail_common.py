@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import ssl
+from html.parser import HTMLParser
 
 MAILBOX = 'i@ooo-skmoscow.ru'
 MESSAGE_ID = re.compile(r'<[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+>')
@@ -85,16 +86,59 @@ def parse_message(raw):
     require(len(raw) <= 262144, 'BODY_LIMIT')
     return BytesParser(policy=policy.default).parsebytes(raw)
 
+class _ReplyHTML(HTMLParser):
+    """Extract inert text; never render markup or retrieve remote resources."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.stack = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        markers = (values.get('class', '') + ' ' + values.get('id', '')).lower()
+        hidden = tag in {'script', 'style', 'head', 'blockquote', 'template'} or any(
+            marker in markers for marker in ('gmail_quote', 'yandex_mail_quote', 'yahoo_quoted', 'moz-cite-prefix'))
+        if tag not in {'br', 'img', 'hr', 'meta', 'link', 'input', 'wbr', 'source', 'area', 'base', 'embed', 'param', 'track', 'col'}:
+            self.stack.append((tag, hidden))
+            self.hidden += int(hidden)
+        if not self.hidden and tag in {'br', 'p', 'div', 'li', 'tr', 'hr'}:
+            self.parts.append('\n')
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                self.hidden -= sum(int(hidden) for _, hidden in self.stack[index:])
+                del self.stack[index:]
+                break
+        if not self.hidden and tag in {'p', 'div', 'li', 'tr'}:
+            self.parts.append('\n')
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
 def human_body(message):
     if str(message.get('Auto-Submitted', 'no')).lower() != 'no' or message.get_content_type() in {'multipart/report', 'message/delivery-status'}:
         return ''
-    selected = message.get_body(preferencelist=('plain',)) if message.is_multipart() else message
-    if not selected or selected.get_content_type() != 'text/plain' or selected.get_content_disposition() == 'attachment':
-        return ''
-    try:
-        text = selected.get_content()
-    except (LookupError, UnicodeError):
-        return ''
+    text = ''
+    for kind in ('plain', 'html'):
+        selected = message.get_body(preferencelist=(kind,)) if message.is_multipart() else message
+        if not selected or selected.get_content_type() != 'text/' + kind or selected.get_content_disposition() == 'attachment':
+            continue
+        try:
+            candidate = str(selected.get_content())[:262144]
+        except (LookupError, UnicodeError):
+            continue
+        if kind == 'html':
+            parser = _ReplyHTML()
+            parser.feed(candidate)
+            parser.close()
+            candidate = ''.join(parser.parts)
+        if candidate.strip():
+            text = candidate
+            break
     lines = []
     for line in str(text).replace('\r\n', '\n').splitlines():
         if re.match(r'^\s*(On .+wrote:|В .+писал|От:|From:|--\s*$)', line):
