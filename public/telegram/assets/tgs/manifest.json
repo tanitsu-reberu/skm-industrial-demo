@@ -1,0 +1,53 @@
+{
+  "format": "tgs",
+  "fps": 60,
+  "frames": 120,
+  "canvas": [
+    512,
+    512
+  ],
+  "files": [
+    {
+      "file": "01-skm-brand.tgs",
+      "kind": "brand",
+      "emoji": "⚙️",
+      "sha256": "4f8731ec1ddb94332c9d22d2f4974e6bfc7be23a1f1a552657cea7f06454883b",
+      "bytes": 459
+    },
+    {
+      "file": "02-message-new.tgs",
+      "kind": "new",
+      "emoji": "📩",
+      "sha256": "ee7ba5bcebe4221d331d6766ab4f664f147f54732421b44790f42860c7c347a1",
+      "bytes": 644
+    },
+    {
+      "file": "03-message-read.tgs",
+      "kind": "read",
+      "emoji": "👁",
+      "sha256": "089529ee3f65c0d7adfab4e36921eca19b737746ded76c87dd33be3deb3aed1c",
+      "bytes": 575
+    },
+    {
+      "file": "04-message-answered.tgs",
+      "kind": "answered",
+      "emoji": "✅",
+      "sha256": "eb552d43890aca1ef0977d4c050e7dac6a8ca2be2266613ed15aec47856e17d3",
+      "bytes": 656
+    },
+    {
+      "file": "05-session-open.tgs",
+      "kind": "open",
+      "emoji": "🔓",
+      "sha256": "bb47afac86cac3a1e17c1ba29bddfbb023d041012dd028bc7bbc8f3aef2daab2",
+      "bytes": 556
+    },
+    {
+      "file": "06-session-closed.tgs",
+      "kind": "closed",
+      "emoji": "🔒",
+      "sha256": "bb43e8be5666c598ed14f7fa78b50105e7255744686210163d84ef4a5fb37321",
+      "bytes": 552
+    }
+  ]
+}

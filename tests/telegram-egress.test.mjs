@@ -52,9 +52,9 @@ after(() => {
 
 async function harness({ mode = 'normal', certificate = good, responseDelay = 0 } = {}) {
   const rawSockets = new Set(), clients = new Set(), transports = new Set();
-  const seen = { exec: [], pty: 0, forward: 0, maximum: 0, active: 0, requests: 0, methods: [], sni: [] };
+  const seen = { exec: [], pty: 0, forward: 0, maximum: 0, active: 0, requests: 0, methods: [], sni: [], contentTypes: [] };
   const server = https.createServer(certificate, async (req, res) => {
-    seen.requests++; seen.sni.push(req.socket.servername);
+    seen.requests++; seen.sni.push(req.socket.servername); seen.contentTypes.push(req.headers['content-type']);
     req.resume(); await delay(responseDelay);
     if (req.url === '/') { res.writeHead(302, { Location: 'https://telegram.org' }); res.end(); }
     else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, result: { synthetic: true } })); }
@@ -231,4 +231,16 @@ test('public production manifest pin is exact; test overrides cannot work outsid
   try { process.env.NODE_ENV = 'production'; assert.throws(() => createSshEgressTransport({ privateKey,
     manifest: { ...DEFAULT_EGRESS_HOST, host: '127.0.0.1' }, testOptions: {} }), /EGRESS_UNAVAILABLE/); }
   finally { process.env.NODE_ENV = previous; }
+});
+
+test('encrypted relay preserves bounded multipart type and rejects injected headers before SSH',async()=>{
+  const h=await harness();
+  try{
+    const t=h.transport(),contentType='multipart/form-data; boundary=skm_'+'a'.repeat(32);
+    await t({url:apiUrl,body:Buffer.from('synthetic multipart bytes'),contentType});
+    assert.equal(h.seen.contentTypes.at(-1),contentType);
+    const count=h.seen.requests;
+    await assert.rejects(t({url:apiUrl,body,contentType:contentType+'\r\nX-Evil: value'}),/EGRESS_UNAVAILABLE/);
+    assert.equal(h.seen.requests,count);
+  }finally{await h.close();}
 });

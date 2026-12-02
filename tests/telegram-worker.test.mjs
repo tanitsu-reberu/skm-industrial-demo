@@ -20,12 +20,12 @@ test('disabled worker calls no API, async API factory closes once on abort and40
   if(mode==='invalid')assert.equal((await workerMode(f.store)).mode,'disabled');
  }
 });
-test('owner sticker publishing uses six approved static assets and rechecks auth before create',async t=>{
+test('owner sticker publishing uses six approved animated assets and rechecks auth before create',async t=>{
  const f=await fixture(t);if(!f)return;const calls=[];
- let createdPack=false;const api={async call(method,payload){calls.push([method,payload]);if(method==='getStickerSet'){if(!createdPack)throw new BotApiError('TELEGRAM_STICKER_SET_NOT_FOUND');return {name:payload.name,stickers:acceptedStickers};}if(method==='createNewStickerSet')createdPack=true;return true;}};
+ let createdPack=false;const api={async call(method,payload){calls.push([method,payload]);if(method==='getStickerSet'){if(!createdPack)throw new BotApiError('TELEGRAM_STICKER_SET_NOT_FOUND');return {name:payload.name,stickers:acceptedStickers.map((_,index)=>({is_animated:true,file_id:'fixture_animated_'+index}))};}if(method==='createNewStickerSet')createdPack=true;return true;}};
  const result=await publishOwnerStickers(f.store,api,f.context);assert.ok(result.url.startsWith('https://t.me/addstickers/'));
  const create=calls.find(([method])=>method==='createNewStickerSet')[1];assert.equal(create.stickers.length,6);assert.ok(create.name.endsWith('_by_synthetic_skm_bot'));
- assert.equal(create.stickers[5].sticker,'https://service-skm.ru/telegram/assets/webp/06-session-closed.webp');assert.equal(acceptedStickers.length,6);
+ assert.equal(create.stickers[5].sticker,'attach://sticker5');assert.ok(create.stickers.every(item=>item.format==='animated'));assert.equal(acceptedStickers.length,6);
  assert.ok(stickerSetName('a'.repeat(36),'a'.repeat(32)).length<=64);
  let created=false;
  await assert.rejects(publishOwnerStickers(f.store,{async call(method){if(method==='getStickerSet'){await logoutTelegram(f.store,f.context);return null;}created=true;}},f.context),{code:'AUTH_EXPIRED'});

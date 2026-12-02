@@ -24,10 +24,14 @@ export async function fixture(t,{active=true}={}) {
  CREATE TABLE schema_migrations(version TEXT PRIMARY KEY,checksum TEXT);`);
  await pool.query(await readFile(new URL('../migrations/004-telegram-console.sql',import.meta.url),'utf8'));
  await pool.query("INSERT INTO schema_migrations VALUES('004-telegram-console.sql','fixture')");
+ await pool.query(await readFile(new URL('../migrations/006-telegram-animated-stickers.sql',import.meta.url),'utf8'));
  const config=(await pool.query('SELECT * FROM telegram_config WHERE singleton')).rows[0];
  const envelope=encryptToken(env,syntheticToken,config.installation_id,'1');
  await pool.query("UPDATE telegram_config SET envelope=$1,verified=true,enabled=$2,token_generation=1,bot_id=123456,bot_username='synthetic_skm_bot' WHERE singleton",[envelope,active]);
  await pool.query("INSERT INTO telegram_owner(singleton,admin_id,email,user_id,chat_id) VALUES(true,1,'owner@fixture.invalid',9,9)");
+ await pool.query('INSERT INTO telegram_sticker_sets(bot_id,name,assets) VALUES(123456,$1,$2)',[
+   'skmanim'+config.installation_id.replaceAll('-','').slice(0,20)+'_by_synthetic_skm_bot',
+   {brand:'fixture_brand',new:'fixture_new',read:'fixture_read',answered:'fixture_answered',open:'fixture_open',closed:'fixture_closed'}]);
  const session=randomUUID();
  await pool.query("UPDATE telegram_auth_state SET session_id=$1,authorized_at=clock_timestamp(),expires_at=clock_timestamp()+interval '24 hours',auth_generation=1 WHERE singleton",[session]);
  await pool.query("INSERT INTO admin_sessions VALUES('primary',1,'authenticator-session',NULL,clock_timestamp()+interval '1 hour',NULL),('panel',1,'admin-panel-totp','primary',clock_timestamp()+interval '1 hour',NULL)");
