@@ -60,6 +60,7 @@ async function main() {
     const admin = await db.upsertUserByEmail('admin@example.test');
     const auth = load('lib/auth.ts');
     const actions = load('lib/service-actions.ts');
+    const uploadRoute = load('app/api/admin/services/uploads/route.ts');
     await auth.createSession(admin);
     await auth.createAdminPanelSession(admin.id);
     const images = [];
@@ -68,6 +69,21 @@ async function main() {
     }
     const file = (image, name = '../../untrusted<script>.png') => new File([image.bytes], name, { type: image.mime });
     const uploadForm = files => { const data = new FormData(); for (const entry of files) data.append('files', entry); return data; };
+    const uploadRequest = async (formData, origin = 'https://fixture.test') => {
+      const encoded = new Response(formData);
+      const body = await encoded.arrayBuffer();
+      return new Request('https://fixture.test/api/admin/services/uploads', {
+        method: 'POST',
+        headers: {
+          origin,
+          host: 'fixture.test',
+          'content-type': encoded.headers.get('content-type'),
+          'content-length': String(body.byteLength),
+          'sec-fetch-site': 'same-origin',
+        },
+        body,
+      });
+    };
     const saveForm = (values = {}) => form({ title: 'Synthetic image service', category: load('lib/services.ts').serviceCategories[1], shortDescription: 'Synthetic service short description', description: 'Synthetic service detailed description for tests', price: 50, isActive: true, ...values });
     let urls;
     await check('authentication and secondary panel gate', async () => {
@@ -78,6 +94,20 @@ async function main() {
       const panel = state.cookies.get('skm_admin_panel'); state.cookies.delete('skm_admin_panel');
       assert.equal((await actions.adminUploadServiceImagesAction(uploadForm([file(images[0])]))).ok, false);
       state.cookies.set('skm_admin_panel', panel);
+    });
+    await check('dedicated upload route enforces same-origin and admin gate', async () => {
+      assert.equal(load('next.config.ts').default.experimental.serverActions.bodySizeLimit, '1mb');
+      const before = await count();
+      const rejected = await uploadRoute.POST(await uploadRequest(uploadForm([file(images[0])]), 'https://evil.test'));
+      assert.equal(rejected.status, 403);
+      const accepted = await uploadRoute.POST(await uploadRequest(uploadForm([file(images[0])])));
+      assert.equal(accepted.status, 200);
+      const payload = await accepted.json();
+      assert.equal(payload.ok, true);
+      assert.equal(payload.urls.length, 1);
+      assert.equal(await count(), before + 1);
+      await db.dbRun('DELETE FROM service_uploads WHERE id=?', [payload.urls[0].split('/').at(-1)]);
+      assert.equal(await count(), before);
     });
     await check('all four real image formats binary roundtrip and public headers', async () => {
       const result = await actions.adminUploadServiceImagesAction(uploadForm(images.map(image => file(image))));

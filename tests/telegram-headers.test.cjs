@@ -76,4 +76,10 @@ test('Next output matcher denies ordinary/admin/API framing while Mini has no XF
   const values={};for(const rule of rules){const match=pathToRegexp(rule.source).test(route);if(match)for(const {key,value}of rule.headers)values[key]=value;}
   assert.equal(values['X-Frame-Options'],/^\/telegram(?:\/|$)/.test(route)?undefined:'DENY',route);
  }
+ for(const route of ['/','/services','/services/example','/contacts','/login']){
+  const values={};for(const rule of rules){const match=pathToRegexp(rule.source).test(route);if(match)for(const {key,value}of rule.headers)values[key]=value;}
+  assert.doesNotMatch(values['Cache-Control']??'',/^public\b/,route);
+ }
+ const robots={};for(const rule of rules){if(pathToRegexp(rule.source).test('/robots.txt'))for(const {key,value}of rule.headers)robots[key]=value;}
+ assert.match(robots['Cache-Control']??'',/^public\b/);
 });

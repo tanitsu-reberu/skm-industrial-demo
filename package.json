@@ -10,6 +10,7 @@
     "start": "next start",
     "start:timeweb": "node scripts/start-timeweb.mjs",
     "lint": "eslint .",
+    "sdk:check-telegram": "node scripts/check-telegram-sdk.mjs",
     "db:push-turso": "node scripts/push-local-db-to-turso.mjs",
     "db:setup-turso": "node scripts/setup-turso.mjs",
     "db:browse": "node scripts/browse-db.mjs",

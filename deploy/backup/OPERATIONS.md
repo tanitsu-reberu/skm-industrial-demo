@@ -48,6 +48,24 @@ The original offsite restic must remain official0.20.0 at
 `c109579d3a1a4d26094bef5400ac5645fceb1043414c05f51b8fb48272001c72`.
 Do not use the older distro restic binary.
 
+## Independent dead-man's-switch
+
+Local health cannot report its own host being down. Configure an external
+heartbeat (for example healthchecks.io) with a daily/2-hour expectation and a
+separate alert channel. On the offsite host create root0600
+`/etc/skm-site-backup/health-heartbeat.env`:
+
+```sh
+SKM_HEALTH_HEARTBEAT_URL=https://<provider>/<secret-capability>
+```
+
+The health unit loads it through `EnvironmentFile=-`; after a successful local
+decision it performs one HTTPS GET. Do not put the URL in argv, logs, git, or a
+report. If the host, timer, network, or health process stops, no ping is sent
+and the external service alerts independently of the local SMTP path. After
+installation, stop the health timer/host once and confirm the external alert
+arrives; record the test.
+
 ## Health and one legitimate notification self-test
 
 Health runs every15min, also via OnFailure of backup and maintenance. It checks

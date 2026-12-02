@@ -10,6 +10,9 @@ import smtplib
 import ssl
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import backup
@@ -273,6 +276,47 @@ def send(events):
         require(not smtp.send_message(message), "mail_refused")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+
+def heartbeat_target():
+    raw = os.environ.get("SKM_HEALTH_HEARTBEAT_URL", "").strip()
+    if not raw:
+        return None
+    parsed = urllib.parse.urlparse(raw)
+    require(
+        parsed.scheme == "https"
+        and bool(parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+        and not parsed.fragment
+        and (parsed.port is None or parsed.port == 443),
+        "invalid_heartbeat",
+    )
+    return raw
+
+
+def ping_heartbeat():
+    """Independent dead-man's-switch; absence of this ping is the alert."""
+    target = heartbeat_target()
+    if target is None:
+        return
+    try:
+        request = urllib.request.Request(
+            target,
+            method="GET",
+            headers={"User-Agent": "skm-site-backup-health/1"},
+        )
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=10) as response:
+            require(200 <= response.status < 300, "heartbeat_rejected")
+    except Exception:
+        # Do not fail the local health run or print the capability URL.
+        print("heartbeat ping failed", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group()
@@ -299,6 +343,9 @@ def main():
             send(events)
         # A rejected/failed send never advances the dedup or recovery state.
         atomic_json(ROOT / "notifications.json", {"format": 1, "active": active})
+        # Ping only after the local decision is durable. If the host/timer dies,
+        # the external service sees no ping and alerts independently of SMTP.
+        ping_heartbeat()
 
 
 if __name__ == "__main__":

@@ -10,8 +10,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client", "pg", "ssh2"],
   experimental: {
     serverActions: {
-      // До 24 МБ изображений и запас для multipart-обрамления.
-      bodySizeLimit: "26mb",
+      // Photos use /api/admin/services/uploads; ordinary actions stay small.
+      bodySizeLimit: "1mb",
     },
   },
   async redirects() {
@@ -27,7 +27,10 @@ const nextConfig: NextConfig = {
     }];
   },
   async headers() {
-    const publicPageCache = {
+    // Dynamic HTML carries a per-request nonce and is always private/no-store in
+    // proxy.ts. Do not add shared-cache headers for HTML here: a cached nonce
+    // would not match the next request's CSP header.
+    const publicMetadataCache = {
       key: "Cache-Control",
       value: "public, max-age=0, s-maxage=300, stale-while-revalidate=60",
     };
@@ -63,30 +66,6 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Embedder-Policy", value: "unsafe-none" }],
       },
       {
-        source: "/",
-        headers: [publicPageCache],
-      },
-      {
-        source: "/services",
-        headers: [publicPageCache],
-      },
-      {
-        source: "/services/:slug",
-        headers: [publicPageCache],
-      },
-      {
-        source: "/contacts",
-        headers: [publicPageCache],
-      },
-      {
-        source: "/politika",
-        headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
-      },
-      {
-        source: "/soglasie-administratora",
-        headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
-      },
-      {
         source: "/login",
         headers: [privatePageCache],
       },
@@ -100,15 +79,11 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/robots.txt",
-        headers: [publicPageCache],
+        headers: [publicMetadataCache],
       },
       {
         source: "/sitemap.xml",
-        headers: [publicPageCache],
-      },
-      {
-        source: "/checkout/:slug",
-        headers: [publicPageCache],
+        headers: [publicMetadataCache],
       },
       {
         source: "/_next/static/css/:path*",

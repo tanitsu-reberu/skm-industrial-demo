@@ -12,7 +12,6 @@ import { InputWithIcon } from "@/components/ui/input-with-icon";
 import {
   adminDeleteServiceAction,
   adminSaveServiceAction,
-  adminUploadServiceImagesAction,
 } from "@/lib/service-actions";
 import { serviceCategories } from "@/lib/services";
 import { formatMoney } from "@/lib/utils";
@@ -142,9 +141,21 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
       try {
         const formData = new FormData();
         for (const file of list) formData.append("files", file);
-        const result = await adminUploadServiceImagesAction(formData);
-        if (!result.ok || !result.urls) {
-          setError(result.message);
+        const response = await fetch("/api/admin/services/uploads", {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        let result: { ok?: boolean; urls?: string[]; message?: string } = {};
+        try {
+          result = await response.json();
+        } catch {
+          setError("Сервер вернул некорректный ответ.");
+          return;
+        }
+        if (!response.ok || !result.ok || !result.urls) {
+          setError(result.message ?? "Не удалось загрузить изображения.");
           return;
         }
         setDraft((current) => {
@@ -154,6 +165,8 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
           const gallery = [...current.gallery, ...urls.filter((url) => url !== image)].slice(0, 12);
           return { ...current, image, gallery };
         });
+      } catch {
+        setError("Сеть недоступна. Повторите загрузку.");
       } finally {
         setIsUploading(false);
       }

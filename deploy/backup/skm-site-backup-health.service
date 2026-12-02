@@ -11,6 +11,7 @@ UMask=0077
 StateDirectory=skm-site-backup-health
 StateDirectoryMode=0700
 LoadCredential=smtp-password:/etc/skm-site-backup/health-smtp-password
+EnvironmentFile=-/etc/skm-site-backup/health-heartbeat.env
 ExecStart=/usr/bin/python3 -I /opt/skm-site-backup/health.py
 TimeoutStartSec=3min
 TimeoutStopSec=20s

@@ -250,6 +250,33 @@ class HealthTests(unittest.TestCase):
             collect.assert_not_called()
 
 
+    def test_heartbeat_requires_exact_https_capability(self):
+        valid = "https://hc-ping.com/00000000-0000-0000-0000-000000000000"
+        for value in (
+            "http://hc-ping.com/token",
+            "https://user:pass@hc-ping.com/token",
+            "https://hc-ping.com:8443/token",
+            "https://hc-ping.com/token#fragment",
+        ):
+            with self.subTest(value=value), patch.dict(
+                os.environ, {"SKM_HEALTH_HEARTBEAT_URL": value}, clear=False
+            ):
+                with self.assertRaises(common.Failure):
+                    health.heartbeat_target()
+        with patch.dict(
+            os.environ, {"SKM_HEALTH_HEARTBEAT_URL": valid}, clear=False
+        ):
+            self.assertEqual(health.heartbeat_target(), valid)
+
+    def test_heartbeat_failure_does_not_fail_local_health(self):
+        with patch.dict(
+            os.environ,
+            {"SKM_HEALTH_HEARTBEAT_URL": "https://hc-ping.com/token"},
+            clear=False,
+        ), patch.object(health.urllib.request, "build_opener", side_effect=OSError("synthetic")):
+            health.ping_heartbeat()  # must not raise
+
+
 class MaintenanceTests(unittest.TestCase):
     def test_dry_main_no_status_write(self):
         with (
