@@ -89,7 +89,7 @@ export function isPublicAssetRequest(url = "", method = "GET") {
 
 export function timewebIngress({ isRussianClient, token, nextPort, trustedClientIp = () => null }) {
   return createServer((incoming, outgoing) => {
-    const adminPath = /^\/admin(?:\/|\?|$)/.test(incoming.url ?? "");
+    const adminPath = /^\/(?:api\/)?admin(?:\/|\?|$)/.test(incoming.url ?? "");
     const bodyLimit = adminPath ? 26 * 1024 * 1024 : 64 * 1024;
     const declaredSize = Number(incoming.headers["content-length"] ?? 0);
     if (!Number.isSafeInteger(declaredSize) || declaredSize < 0 || declaredSize > bodyLimit) {
