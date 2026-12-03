@@ -19,7 +19,7 @@ def fixed(value):
 def loop(values):
     frames = []
     for index, value in enumerate(values):
-        frame = {'t': index * 120 / (len(values) - 1), 's': value}
+        frame = {'t': index * 72 / (len(values) - 1), 's': value}
         if index + 1 < len(values):
             frame.update(e=values[index + 1], i={'x': [0.67], 'y': [1]}, o={'x': [0.33], 'y': [0]})
         frames.append(frame)
@@ -54,7 +54,7 @@ def layer(name, shapes, scale=None, rotation=None):
     return {'ddd': 0, 'ind': 1, 'ty': 4, 'nm': name, 'sr': 1,
             'ks': {'o': fixed(100), 'r': rotation or fixed(0), 'p': fixed([256, 256, 0]),
                    'a': fixed([256, 256, 0]), 's': scale or fixed([100, 100, 100])},
-            'ao': 0, 'shapes': shapes, 'ip': 0, 'op': 120, 'st': 0, 'bm': 0}
+            'ao': 0, 'shapes': shapes, 'ip': 0, 'op': 72, 'st': 0, 'bm': 0}
 
 
 def tile():
@@ -76,19 +76,19 @@ def envelope():
 def animation(kind):
     layers = [layer('SKM frame', [tile()])]
     if kind == 'new':
-        layers.insert(0, layer('Envelope / arrival', envelope(), rotation=loop([[0], [-3], [3], [0]])))
+        layers.insert(0, layer('Envelope / arrival', envelope(), rotation=loop([[0], [-13], [9], [-4], [0], [0]])))
         layers.insert(0, layer('New / pulse', [path([[366, 132], [366, 159]], WHITE, 12), ellipse([366, 177], [12, 12], WHITE)] + badge(RED),
-                              scale=loop([[100, 100, 100], [106, 106, 100], [100, 100, 100]])))
+                              scale=loop([[100, 100, 100], [78, 78, 100], [100, 100, 100]])))
     elif kind == 'read':
         layers.insert(0, layer('Read / eye', [path([[123, 260], [178, 212], [256, 192], [334, 212], [389, 260], [334, 308], [256, 328], [178, 308]], closed=True),
                                              ellipse([256, 260], [74, 74], RED)],
-                              scale=loop([[100, 100, 100], [100, 100, 100], [100, 30, 100], [100, 100, 100]])))
+                              scale=loop([[100, 100, 100], [100, 100, 100], [100, 12, 100], [100, 100, 100]])))
         layers.insert(0, layer('Read / confirmed', [path([[340, 156], [358, 174], [393, 137]], DARK, 12)] + badge(GREEN)))
     elif kind == 'answered':
         layers.insert(0, layer('Answered / envelope', envelope()))
         layers.insert(0, layer('Answered / reply arrow', [path([[282, 176], [230, 134], [282, 92]], RED, 20),
                                                         path([[234, 134], [336, 134], [366, 164]], RED, 20)],
-                              rotation=loop([[0], [3], [0]])))
+                              rotation=loop([[0], [-12], [0], [0]])))
         layers.insert(0, layer('Answered / tick', [path([[341, 340], [359, 358], [391, 319]], DARK, 12), ellipse([366, 340], [92, 92], GREEN, WHITE)]))
     elif kind in {'open', 'closed'}:
         layers.insert(0, layer('Session / lock body', [ellipse([256, 283], [22, 22], WHITE), path([[256, 290], [256, 320]], WHITE, 11), group([{'ty': 'rc', 'p': fixed([256, 292]), 's': fixed([192, 154]), 'r': fixed(26)},
@@ -102,10 +102,19 @@ def animation(kind):
                         a=fixed([256, 256]), p=fixed([256, 256]), r=fixed(angle)) for angle in (0, 120, 240)]
         layers.insert(0, layer('SKM / airflow', [ellipse([256, 256], [48, 48], WHITE), *blades,
                                                ellipse([256, 256], [240, 240], None, WHITE)],
-                              rotation=loop([[0], [180], [360]])))
+                              rotation=loop([[0], [240], [480], [720]])))
     # Custom emoji must remain legible inline: no large sticker tile.
     layers = [item for item in layers if item['nm'] != 'SKM frame']
     for item in layers:
+        movement = {
+            'Envelope / arrival': [0, -31, 4, 0, 0],
+            'Answered / reply arrow': [0, -42, 0, 0],
+            'Session / shackle': [0, -32, -32, 0] if kind == 'open' else [0, -21, 5, 0, 0],
+        }.get(item['nm'])
+        if movement:
+            horizontal = item['nm'] == 'Answered / reply arrow'
+            item['ks']['p'] = loop([[256 + (d if horizontal else 0), 256 + (0 if horizontal else d), 0] for d in movement])
+
         scale = item['ks']['s']
         if scale['a'] == 0:
             scale['k'] = [scale['k'][0] * 1.4, scale['k'][1] * 1.4, 100]
@@ -116,7 +125,7 @@ def animation(kind):
                         keyframe[name] = [keyframe[name][0] * 1.4, keyframe[name][1] * 1.4, 100]
     for index, item in enumerate(layers):
         item['ind'] = index + 1
-    return {'tgs': 1, 'v': '5.7.4', 'fr': 60, 'ip': 0, 'op': 120, 'w': 512, 'h': 512,
+    return {'tgs': 1, 'v': '5.7.4', 'fr': 60, 'ip': 0, 'op': 72, 'w': 512, 'h': 512,
             'nm': 'SKM / ' + kind, 'ddd': 0, 'assets': [], 'layers': layers}
 
 
@@ -132,7 +141,7 @@ def main():
         file = OUT / (name + '.tgs')
         file.write_bytes(data)
         files.append({'file': file.name, 'kind': kind, 'emoji': emoji, 'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)})
-    (OUT / 'manifest.json').write_text(json.dumps({'format': 'tgs', 'type': 'custom_emoji', 'fps': 60, 'frames': 120, 'canvas': [512, 512], 'files': files}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (OUT / 'manifest.json').write_text(json.dumps({'format': 'tgs', 'type': 'custom_emoji', 'fps': 60, 'frames': 72, 'canvas': [512, 512], 'files': files}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

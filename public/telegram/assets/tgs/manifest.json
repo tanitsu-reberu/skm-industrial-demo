@@ -2,7 +2,7 @@
   "format": "tgs",
   "type": "custom_emoji",
   "fps": 60,
-  "frames": 120,
+  "frames": 72,
   "canvas": [
     512,
     512
@@ -12,43 +12,43 @@
       "file": "01-skm-brand.tgs",
       "kind": "brand",
       "emoji": "⚙️",
-      "sha256": "a0081105c5584357c9dc1baffec5e64de8b406caff8c82aad629137623a25258",
-      "bytes": 414
+      "sha256": "a47f42a00a5979a0ca44ca62000d8cdb8cd51ff0823c6e7396a3a9a8cdd8f8ba",
+      "bytes": 425
     },
     {
       "file": "02-message-new.tgs",
       "kind": "new",
       "emoji": "📩",
-      "sha256": "e9f2b3711758523d3c76b308725edbd505941aa386516df648a203334ea25f67",
-      "bytes": 608
+      "sha256": "0a05c3b5d258a31c9bd0b926a3a02ce3f01b6d21a7ef315d72d679d043c7733e",
+      "bytes": 680
     },
     {
       "file": "03-message-read.tgs",
       "kind": "read",
       "emoji": "👁",
-      "sha256": "ebc48e4771475c1a29ff2fdc597d63a79dc991a8d32010441f6c1b1ec0160a92",
-      "bytes": 539
+      "sha256": "14b48ca4b10d2849af215cd4e8e1819508c41415e5c2b5ce545d086cccbcc28f",
+      "bytes": 543
     },
     {
       "file": "04-message-answered.tgs",
       "kind": "answered",
       "emoji": "✅",
-      "sha256": "29a10be07ab87ac0b0d6fe6e5b917618436b76414864bcf0b08089ff18288c08",
-      "bytes": 617
+      "sha256": "a55b7921dc23b53a06c6f61595e202bf829d15939199437b400885e9c7d3c5c5",
+      "bytes": 658
     },
     {
       "file": "05-session-open.tgs",
       "kind": "open",
       "emoji": "🔓",
-      "sha256": "35dc755e184d6507afc9a92b0a08c322ab691d382e0eefbf324e0fd3a9d6f889",
-      "bytes": 509
+      "sha256": "e8a82391ca83e74a1329b3898532b1a1392fbe7d93d339fca54dab05ed038489",
+      "bytes": 544
     },
     {
       "file": "06-session-closed.tgs",
       "kind": "closed",
       "emoji": "🔒",
-      "sha256": "ad9e82e11520ebbd2fae073eb92ab395936df80deac3d5926ba2069259a30985",
-      "bytes": 503
+      "sha256": "d051895e77a836f1667734d4da4620b785e99e1b91d6345473e75a5011b33c53",
+      "bytes": 556
     }
   ]
 }
