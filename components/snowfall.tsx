@@ -21,6 +21,8 @@ type Flake = {
 const MIN_FLAKES = 28;
 const MAX_FLAKES = 160;
 const SPRITE_SIZE = 96;
+const FRAME_INTERVAL = 1000 / 30;
+const MAX_CANVAS_PIXELS = 4_000_000;
 
 function random(min: number, max: number) {
   return min + Math.random() * (max - min);
@@ -127,9 +129,10 @@ export function Snowfall({ intensity }: { intensity: number }) {
     });
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2,
+        Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, width * height)));
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
@@ -168,6 +171,12 @@ export function Snowfall({ intensity }: { intensity: number }) {
     };
 
     const tick = (now: number) => {
+      // Falling crystals do not need a full high-DPI canvas repaint at the
+      // display's 60–144Hz refresh rate. Other UI animations remain independent.
+      if (previous !== 0 && now - previous + 0.1 < FRAME_INTERVAL) {
+        frame = window.requestAnimationFrame(tick);
+        return;
+      }
       if (previous === 0) previous = now;
       const delta = Math.min((now - previous) / 1000, 0.05);
       previous = now;

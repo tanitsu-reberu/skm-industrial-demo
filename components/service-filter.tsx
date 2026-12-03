@@ -141,6 +141,7 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
                     alt={`${service.title} - услуга СКМ`}
                     fill
                     priority={index === 0}
+                    fetchPriority={index === 0 ? "high" : undefined}
                     loading={index === 0 ? undefined : "lazy"}
                     className="smooth-media object-cover opacity-90 group-hover:opacity-100"
                     sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 33vw"

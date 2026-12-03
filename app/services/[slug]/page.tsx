@@ -90,6 +90,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               alt={`${service.title} - услуга СКМ`}
               fill
               priority
+              fetchPriority="high"
               className="smooth-media object-cover"
               sizes="(max-width: 1023px) calc(100vw - 3rem), (max-width: 1280px) 52vw, 650px"
             />

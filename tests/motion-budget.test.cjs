@@ -1,0 +1,74 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const root = path.resolve(__dirname, '..');
+
+function load(file, mocks, globals) {
+  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
+    compilerOptions: {module:ts.ModuleKind.CommonJS, jsx:ts.JsxEmit.ReactJSX, target:ts.ScriptTarget.ES2022, esModuleInterop:true},
+  }).outputText;
+  const fixtureModule = {exports:{}};
+  vm.runInNewContext('(function(require,module,exports){'+code+'\n})', globals)(
+    name => Object.hasOwn(mocks,name) ? mocks[name] : require(name), fixtureModule, fixtureModule.exports);
+  return fixtureModule.exports;
+}
+
+function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2}={}) {
+  let paints=0, next=0;
+  const effects=[], frames=new Map(), listeners={};
+  const ctx=new Proxy({clearRect(){paints++;}}, {get:(target,key)=>target[key] ?? (()=>{})});
+  const canvas={width:0,height:0,style:{},getContext:()=>ctx};
+  const document={hidden,createElement:()=>({getContext:()=>ctx}),addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
+  const window={innerWidth:width,innerHeight:height,devicePixelRatio:dpr,
+    requestAnimationFrame:fn=>{frames.set(++next,fn);return next;},cancelAnimationFrame:id=>frames.delete(id),
+    addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
+  const {Snowfall}=load('components/snowfall.tsx',{
+    react:{useRef:()=>({current:canvas}),useEffect:fn=>effects.push(fn)},
+    'next/navigation':{usePathname:()=> '/'},'@/components/use-reduced-motion':{useReducedMotion:()=>reduced},
+  },{window,document,Math});
+  Snowfall({intensity:80});const cleanup=effects[0]();
+  return {canvas,document,listeners,frames,cleanup,paints:()=>paints,
+    tick(time){const active=[...frames];frames.clear();for(const [,fn] of active)fn(time);}};
+}
+
+test('snow caps raster area and draws at ~30fps on 60/120/144Hz displays',()=>{
+  for(const hz of [60,120,144]) {
+    const s=snow({width:3840,height:2160,dpr:2});
+    assert(s.canvas.width*s.canvas.height<=4_000_000);
+    for(let i=0;i<hz;i++)s.tick(100+i*1000/hz);
+    assert(s.paints()<=33,`${hz}Hz caused ${s.paints()} paints`);
+    assert(s.paints()>=25);s.cleanup();assert.equal(s.frames.size,0);
+  }
+});
+
+test('snow pauses in hidden tabs and cancels listeners/frames on unmount',()=>{
+  const s=snow();s.tick(100);s.document.hidden=true;s.listeners.visibilitychange();
+  assert.equal(s.frames.size,0);const paints=s.paints();s.tick(5000);assert.equal(s.paints(),paints);
+  s.document.hidden=false;s.listeners.visibilitychange();assert.equal(s.frames.size,1);
+  s.cleanup();assert.equal(s.frames.size,0);assert.deepEqual(Object.keys(s.listeners),[]);
+});
+
+test('reduced motion and initially hidden tabs never start a continuous snow loop',()=>{
+  for(const options of [{reduced:true},{hidden:true}]){const s=snow(options);assert.equal(s.frames.size,0);assert.equal(s.paints(),1);s.cleanup();}
+});
+
+test('typewriter batches long headings while completing the original text within its duration',()=>{
+  const effects=[],counts=[],timers=new Map(),intervals=new Map();let now=0,id=0,state=0;
+  const text='A'.repeat(60);
+  const window={performance:{now:()=>now},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval:(fn,delay)=>{intervals.set(++id,{fn,delay});return id;},clearInterval:id=>intervals.delete(id)};
+  const {TypewriterText}=load('components/typewriter-text.tsx',{
+    react:{useRef:()=>({current:null}),useEffect:fn=>effects.push(fn),useState:initial=>{
+      const index=state++;return [index===0?1:initial,value=>{if(index===2)counts.push(value);}];}},
+    '@/lib/utils':{cn:()=>''},'@/components/use-reduced-motion':{useReducedMotion:()=>false},
+  },{window,Math,IntersectionObserver:undefined});
+  TypewriterText({text,speedMs:13,maxDurationMs:600,delayMs:40});
+  const cleanups=effects.map(fn=>fn());for(const fn of timers.values())fn();
+  const interval=[...intervals.values()][0];assert.equal(interval.delay,32);
+  for(now=32;now<=640&&intervals.size;now+=32)interval.fn();
+  assert.equal(counts.at(-1),text.length);assert(counts.length<=21);assert.equal(intervals.size,0);
+  for(const fn of cleanups)fn?.();
+});

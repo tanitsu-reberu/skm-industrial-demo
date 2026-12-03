@@ -4,6 +4,7 @@ import { Home, Menu, Phone, Wrench, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/components/use-reduced-motion";
@@ -97,8 +98,8 @@ export function MobileMenu() {
       >
         <Menu className="h-5 w-5" />
       </Button>
-      {mounted ? (
-        <div inert={!open} aria-hidden={!open} className={cn("fixed inset-0 z-50 md:hidden", !open && "pointer-events-none")}>
+      {mounted ? createPortal(
+        <div inert={!open} aria-hidden={!open} className={cn("fixed inset-0 z-[70] md:hidden", !open && "pointer-events-none")}>
           <button
             type="button"
             className={cn(
@@ -150,7 +151,8 @@ export function MobileMenu() {
               })}
             </nav>
           </aside>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );

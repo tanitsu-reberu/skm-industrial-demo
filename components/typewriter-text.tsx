@@ -90,15 +90,17 @@ export function TypewriterText({
     const stepMs = Math.max(9, Math.min(speedMs, Math.floor(maxDurationMs / Math.max(text.length, 1))));
     let intervalId: number | null = null;
     const startTimer = window.setTimeout(() => {
-      let current = 0;
+      const startedAt = window.performance.now();
       intervalId = window.setInterval(() => {
-        current += 1;
+        // Keep typing speed, but batch characters into at most ~30 React
+        // updates/second instead of updating every 9ms on long headings.
+        const current = Math.min(text.length, Math.floor((window.performance.now() - startedAt) / stepMs));
         setCount(current);
         if (current >= text.length) {
           if (intervalId) window.clearInterval(intervalId);
           setDone(true);
         }
-      }, stepMs);
+      }, Math.max(stepMs, 32));
     }, delayMs);
 
     return () => {
