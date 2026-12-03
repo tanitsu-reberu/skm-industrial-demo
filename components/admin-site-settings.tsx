@@ -69,8 +69,8 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
             Мягкий снегопад с плавным падением, ветром и разной скоростью снежинок. На устройствах с reduced motion движение отключается.
           </p>
 
-          <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">
-            <Checkbox name="snowEnabled" checked={snowEnabled} onChange={(event) => setSnowEnabled(event.target.checked)} />
+          <label htmlFor="snowEnabled" className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">
+            <Checkbox id="snowEnabled" name="snowEnabled" checked={snowEnabled} onChange={(event) => setSnowEnabled(event.target.checked)} />
             <span>Показывать снег</span>
           </label>
 
@@ -105,8 +105,8 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
             Публичные страницы вернут 503 и покажут этот текст. Админка, <code>/login</code>, API и Telegram останутся доступны.
           </p>
 
-          <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">
-            <Checkbox name="maintenanceEnabled" checked={maintenanceEnabled} onChange={(event) => setMaintenanceEnabled(event.target.checked)} />
+          <label htmlFor="maintenanceEnabled" className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">
+            <Checkbox id="maintenanceEnabled" name="maintenanceEnabled" checked={maintenanceEnabled} onChange={(event) => setMaintenanceEnabled(event.target.checked)} />
             <span>Включить режим технических работ</span>
           </label>
 

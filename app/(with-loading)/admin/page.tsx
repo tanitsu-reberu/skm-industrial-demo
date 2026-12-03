@@ -24,7 +24,10 @@ export const metadata = {
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  const param = (key: string) => typeof params[key] === "string" ? params[key] as string : undefined;
+  const param = (key: string) => {
+    const value = params[key];
+    return typeof value === "string" ? value : undefined;
+  };
   const user = await getCurrentUser();
 
   if (!user || user.role !== "admin") {
