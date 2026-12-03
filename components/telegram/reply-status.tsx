@@ -29,7 +29,7 @@ export function ReplyStatus({ initial, onChanged }: { initial: ReplyJob; onChang
   }, [api, fail, initial.job_id, initial.state, revision, pendingKey, recordConfirmation]);
   async function cancel() {
     if (busy) return; setBusy(true); setError("");
-    try { const result = await api.cancel(job.job_id); if (result.data.job) setJob(result.data.job);
+    try { const result = await api.cancel(job.job_id); if (result.data.job) { setJob(result.data.job); if (pendingKey) recordConfirmation(pendingKey, result.data.job); }
       if (result.data.result === "cannot_recall") setError("Отправка уже началась. Отозвать письмо нельзя; проверьте результат."); changed.current();
     } catch (error) { fail(error); setError(error instanceof ApiError ? error.message : "Отмена не подтверждена."); }
     finally { setBusy(false); }
@@ -37,7 +37,7 @@ export function ReplyStatus({ initial, onChanged }: { initial: ReplyJob; onChang
   const uncertain = job.state === "uncertain" || job.state === "needs_review";
   return <section className={uncertain ? styles.warning : styles.notice} aria-live="polite"><div className={styles.inlineHeading}><h3>{job.state === "smtp_confirmed" ? <CheckCircle2 size={20} /> : uncertain || job.state === "failed" ? <TriangleAlert size={20} /> : <Clock3 size={20} />}{labels[job.state]}</h3></div>
     {job.state === "smtp_confirmed" ? <p>SMTP-сервер принял письмо, результат сохранён. Это не подтверждение доставки или прочтения клиентом.</p> : uncertain ? <p>Письмо могло быть принято сервером. Автоматически повторять отправку нельзя. Проверьте историю и почту; новый ответ потребует отдельного подтверждения риска дубликата.</p> : job.state === "cancelled" ? <p>Задание отменено до отправки.</p> : job.state === "failed" ? <p>Проверьте состояние и историю перед новым ответом. Повторная отправка не запускается этой кнопкой проверки.</p> : <p>Обновляем только состояние задания. Проверка не создаёт новое письмо.</p>}
-    {job.next_attempt_at && <p>Следующая попытка обработчика: {moscowTime(job.next_attempt_at)}.</p>}
+    {!terminal.has(job.state) && job.next_attempt_at && <p>Следующая попытка обработчика: {moscowTime(job.next_attempt_at)}.</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     <div className={styles.actions}><button className={styles.secondary} onClick={() => setRevision(n => n + 1)}>Проверить состояние</button>{job.cancellable && <button className={styles.secondary} disabled={busy} onClick={() => void cancel()}>{busy ? "Отменяем…" : "Отменить отправку"}</button>}</div>
   </section>;
