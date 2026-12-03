@@ -136,7 +136,8 @@ export function Snowfall({ intensity }: { intensity: number }) {
       canvas.style.height = `${height}px`;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.imageSmoothingEnabled = true;
-      const count = Math.round(Math.min(MAX_FLAKES, Math.max(MIN_FLAKES, (width * height / 26000) * (level / 50))));
+      const density = Math.max(MIN_FLAKES, width * height / 26000);
+      const count = Math.max(3, Math.round(Math.min(MAX_FLAKES, density * (level / 50))));
       flakes = Array.from({ length: count }, () => makeFlake(true));
       draw(0, 0);
     };
@@ -187,7 +188,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
     };
 
     resize();
-    if (!reducedMotion) frame = window.requestAnimationFrame(tick);
+    if (!reducedMotion && !document.hidden) frame = window.requestAnimationFrame(tick);
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
 

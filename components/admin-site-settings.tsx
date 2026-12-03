@@ -34,9 +34,13 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     startTransition(async () => {
-      const response = await updateSiteSettingsAction(formData);
-      setResult(response.message);
-      if (response.ok) router.refresh();
+      try {
+        const response = await updateSiteSettingsAction(formData);
+        setResult(response.message);
+        if (response.ok) router.refresh();
+      } catch {
+        setResult("Не удалось подтвердить сохранение. Проверьте соединение и обновите страницу перед повтором.");
+      }
     });
   }
 
@@ -48,13 +52,13 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
             Оформление и режим работ
           </h2>
           <p className="mt-2 max-w-3xl text-base leading-7 text-muted">
-            Снег на публичных страницах и страница технического обслуживания. Админка, вход и API остаются доступны.
+            Снег на сайте, странице входа и в админке. Режим технических работ закрывает только публичные страницы.
           </p>
         </div>
         {maintenanceEnabled ? (
           <span className="inline-flex shrink-0 items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm font-semibold text-white">
             <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-            Сайт выключен
+            Техработы: включено в форме
           </span>
         ) : null}
       </div>
@@ -66,7 +70,7 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
             Снег на сайте
           </legend>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Мягкий снегопад с плавным падением, ветром и разной скоростью снежинок. На устройствах с reduced motion движение отключается.
+            Мягкий снегопад с плавным падением, ветром и разной скоростью снежинок. Если на устройстве включено уменьшение движения, снежинки остаются неподвижными.
           </p>
 
           <label htmlFor="snowEnabled" className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">
@@ -102,7 +106,7 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
             Технические работы
           </legend>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Публичные страницы вернут 503 и покажут этот текст. Админка, <code>/login</code>, API и Telegram останутся доступны.
+            После сохранения посетители увидят страницу технических работ. Вход в админку и Telegram останутся доступны.
           </p>
 
           <label htmlFor="maintenanceEnabled" className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">

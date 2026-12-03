@@ -91,8 +91,7 @@ export async function proxy(request: NextRequest) {
   // Maintenance keeps operator surfaces (admin, login, APIs, Telegram and
   // static assets) available while public pages return a clear 503 page.
   const maintenanceBypass = /^\/(?:admin|login|api|telegram|maintenance|maintenance\.css|_next|logo\.(?:png|webp|svg)|icon\.png|apple-touch-icon\.png|favicon\.ico|manifest\.webmanifest|robots\.txt|sitemap\.xml|sw\.js|services\/[^/]+\.(?:webp|svg|png|jpe?g|avif|ico)|documents\/[^/]+\.docx)(?:\/|$)/.test(pathname);
-  const documentRequest = (request.method === "GET" || request.method === "HEAD")
-    && (request.headers.get("accept")?.includes("text/html") || request.headers.get("rsc") === "1");
+  const documentRequest = request.method === "GET" || request.method === "HEAD";
   if (!maintenanceBypass && (documentRequest || request.method === "POST")) {
     const settings = await getSiteSettings();
     if (settings.maintenanceEnabled) {

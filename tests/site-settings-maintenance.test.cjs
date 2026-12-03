@@ -46,6 +46,13 @@ test('maintenance rewrites public documents and leaves operator surfaces alone',
   const page = await proxy(new NextRequest('https://service-skm.ru/services', { headers: { accept: 'text/html' } }));
   assert.match(page.headers.get('x-middleware-rewrite') ?? '', /\/maintenance$/);
 
+  for (const accept of [undefined, '*/*', 'application/json']) {
+    const response = await proxy(new NextRequest('https://service-skm.ru/services', { headers: accept ? { accept } : {} }));
+    assert.match(response.headers.get('x-middleware-rewrite') ?? '', /\/maintenance$/);
+  }
+  const head = await proxy(new NextRequest('https://service-skm.ru/services', { method: 'HEAD' }));
+  assert.match(head.headers.get('x-middleware-rewrite') ?? '', /\/maintenance$/);
+
   const admin = await proxy(new NextRequest('https://service-skm.ru/admin', { headers: { accept: 'text/html' } }));
   assert.equal(admin.status, 307);
   assert.equal(new URL(admin.headers.get('location'), 'https://service-skm.ru').pathname, '/login');

@@ -32,7 +32,7 @@ export async function updateSiteSettingsAction(formData: FormData): Promise<Site
     maintenanceUntil: formData.get("maintenanceUntil") ?? "",
   });
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "Проверьте настройки" };
+    return { ok: false, message: "Проверьте настройки: интенсивность от 5 до 100, заголовок до 120 символов, текст до 1200 символов и срок до 120 символов. Заголовок и текст обязательны." };
   }
 
   try {
