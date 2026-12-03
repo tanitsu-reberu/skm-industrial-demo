@@ -6,6 +6,6 @@ export const metadata: Metadata = { title: "Заявки | СКМ Telegram", rob
 export const dynamic = "force-dynamic";
 export default async function TelegramLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  // Remote SDK is monitored by npm run sdk:check-telegram; see deploy/telegram/SDK-PINNING.md.
-  return <><Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" nonce={nonce} />{children}</>;
+  // Reviewed SDK is integrity-pinned. Update the digest together with the release check.
+  return <><Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" nonce={nonce} integrity="sha384-Vfd/BDDodKSHihoWEYUp7viIzknmkv8bWNw7o3LJsq4ziOpCagWvXEZLJH5cAgh0" crossOrigin="anonymous" />{children}</>;
 }

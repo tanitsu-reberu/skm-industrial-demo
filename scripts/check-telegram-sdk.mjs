@@ -26,6 +26,11 @@ if (!/^[0-9a-f]{64}$/.test(expected)) {
         console.error(`actual   ${actual}`);
         process.exitCode = 1;
       } else {
+        const layout = await readFile(new URL("../app/telegram/layout.tsx", import.meta.url), "utf8");
+        const integrity = "sha384-" + createHash("sha384").update(bytes).digest("base64");
+        if (!layout.includes('integrity="' + integrity + '"') || response.headers.get("access-control-allow-origin") !== "*") {
+          throw new Error("Telegram SDK integrity or CORS mismatch");
+        }
         console.log(`Telegram SDK hash matches pin (${bytes.length} bytes).`);
       }
     }
