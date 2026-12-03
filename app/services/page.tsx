@@ -48,7 +48,7 @@ function ServicesCatalog({ services }: { services: Awaited<ReturnType<typeof get
             className="skm-stagger-block mt-4 font-display text-3xl font-semibold leading-tight text-white sm:text-4xl md:text-5xl lg:text-6xl"
             style={{ animationDelay: "70ms" }}
           >
-            <TypewriterText text="Вентиляция, чиллеры и фанкойлы" speedMs={24} maxDurationMs={880} delayMs={100} />
+            <TypewriterText text="Вентиляция, чиллеры и фанкойлы" delayMs={100} />
           </h1>
           <p className="skm-stagger-block mt-5 text-base leading-8 text-muted md:text-lg md:leading-8" style={{ animationDelay: "140ms" }}>
             Монтаж и обслуживание вентиляции, ремонт чиллеров и фанкойлов в Москве и Московской области. Выберите услугу: диагностика, чистка, наладка или модернизация инженерных систем.

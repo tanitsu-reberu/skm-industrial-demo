@@ -15,6 +15,7 @@ import {
 } from "@/lib/service-actions";
 import { serviceCategories } from "@/lib/services";
 import { formatMoney } from "@/lib/utils";
+import { TypewriterText } from "@/components/typewriter-text";
 
 type AdminServiceItem = {
   id: number;
@@ -228,7 +229,7 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
     <section id="services-manager" className="rounded-lg border border-border bg-card">
       <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-white">Услуги сайта</h2>
+          <h2 className="font-display text-2xl font-semibold text-white"><TypewriterText text="Услуги сайта" delayMs={80} triggerOnView /></h2>
           <p className="mt-1 text-sm text-muted">
             Каталог: {services.length} услуг, скрытых: {services.filter((service) => !service.isActive).length}
           </p>

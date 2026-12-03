@@ -821,9 +821,16 @@ textarea {
   animation: admin-tab-panel-in 240ms var(--ease-premium) both;
 }
 
-.admin-tab-panel > * {
-  animation: admin-tab-panel-in 300ms var(--ease-premium) both;
+.admin-tab-panel > *,
+.admin-tab-panel > * > *,
+.admin-tab-panel form > fieldset {
+  animation: skm-block-settle 460ms var(--ease-glide) both;
 }
 
 .admin-tab-panel > *:nth-child(2) { animation-delay: 35ms; }
 .admin-tab-panel > *:nth-child(3) { animation-delay: 70ms; }
+
+.admin-tab-panel > * > *:nth-child(2),
+.admin-tab-panel form > fieldset:nth-child(2) { animation-delay: 50ms; }
+.admin-tab-panel > * > *:nth-child(3) { animation-delay: 100ms; }
+.admin-tab-panel > * > *:nth-child(n+4) { animation-delay: 150ms; }

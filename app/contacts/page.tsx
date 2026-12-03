@@ -43,7 +43,7 @@ export default function ContactsPage() {
             <Badge>ООО «СКМ»</Badge>
           </div>
           <h1 className="skm-stagger-block mt-4 font-display text-3xl font-semibold leading-tight text-white sm:text-5xl" style={{ animationDelay: "70ms" }}>
-            <TypewriterText text="Контакты и реквизиты" speedMs={24} maxDurationMs={880} delayMs={100} />
+            <TypewriterText text="Контакты и реквизиты" delayMs={100} />
           </h1>
           <p className="skm-stagger-block mt-4 text-base leading-8 text-muted" style={{ animationDelay: "140ms" }}>Монтаж, ремонт и обслуживание вентиляции и холодоснабжения в Москве и Московской области. Позвоните или напишите — обсудим оборудование, объём работ и выезд на объект.</p>
           <div className="skm-stagger-block mt-8 grid gap-4 sm:grid-cols-2" style={{ animationDelay: "210ms" }}>
@@ -62,7 +62,7 @@ export default function ContactsPage() {
           </div>
           <section className="skm-stagger-block mt-10 rounded-lg border border-border bg-card p-5 sm:p-7" style={{ animationDelay: "380ms" }} aria-labelledby="company-details">
             <h2 id="company-details" className="font-display text-2xl font-semibold text-white">
-              <TypewriterText text="Реквизиты компании" speedMs={24} maxDurationMs={680} delayMs={90} triggerOnView />
+              <TypewriterText text="Реквизиты компании" delayMs={90} triggerOnView />
             </h2>
             <dl className="mt-6 divide-y divide-border">
               {details.map(([label, value]) => (

@@ -9,6 +9,7 @@ import { AdminTabs } from "@/components/admin-tabs";
 import { getAllServicesForAdmin } from "@/lib/services-db";
 import { getSiteSettings } from "@/lib/site-settings";
 import { PageTransition } from "@/components/page-transition";
+import { TypewriterText } from "@/components/typewriter-text";
 import { Button } from "@/components/ui/button";
 import { getAdminSnapshot, getAdminPanelAccessState, logoutAction } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth";
@@ -77,7 +78,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="mb-8 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
             <p className="text-sm text-muted">Администратор: {user.email}</p>
-            <h1 className="mt-2 font-display text-4xl font-semibold text-white sm:text-5xl">Админ-панель</h1>
+            <h1 className="mt-2 font-display text-4xl font-semibold text-white sm:text-5xl"><TypewriterText text="Админ-панель" delayMs={80} /></h1>
             <p className="mt-3 max-w-3xl text-base leading-7 text-muted">
               Управление каталогом услуг и заявками с сайта.
             </p>
@@ -98,7 +99,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div>
               <div className="mb-6">
                 <h2 id="admin-services-heading" className="font-display text-3xl font-semibold text-white">
-                  Каталог услуг
+                  <TypewriterText text="Каталог услуг" delayMs={80} triggerOnView />
                 </h2>
                 <p className="mt-2 max-w-3xl text-base leading-7 text-muted">
                   Создание и редактирование услуг: описание, цены, фотографии и SEO. Изменения сразу попадают на сайт.

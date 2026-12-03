@@ -56,19 +56,24 @@ test('reduced motion and initially hidden tabs never start a continuous snow loo
   for(const options of [{reduced:true},{hidden:true}]){const s=snow(options);assert.equal(s.frames.size,0);assert.equal(s.paints(),1);s.cleanup();}
 });
 
-test('typewriter batches long headings while completing the original text within its duration',()=>{
+test('typewriter uses the same character cadence for short and long headings',()=>{
+  const at320=[];
+  for (const length of [30,60]) {
   const effects=[],counts=[],timers=new Map(),intervals=new Map();let now=0,id=0,state=0;
-  const text='A'.repeat(60);
+  const text='A'.repeat(length);
   const window={performance:{now:()=>now},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval:(fn,delay)=>{intervals.set(++id,{fn,delay});return id;},clearInterval:id=>intervals.delete(id)};
   const {TypewriterText}=load('components/typewriter-text.tsx',{
     react:{useRef:()=>({current:null}),useEffect:fn=>effects.push(fn),useState:initial=>{
       const index=state++;return [index===0?1:initial,value=>{if(index===2)counts.push(value);}];}},
     '@/lib/utils':{cn:()=>''},'@/components/use-reduced-motion':{useReducedMotion:()=>false},
   },{window,Math,IntersectionObserver:undefined});
-  TypewriterText({text,speedMs:13,maxDurationMs:600,delayMs:40});
+  TypewriterText({text,delayMs:40});
   const cleanups=effects.map(fn=>fn());for(const fn of timers.values())fn();
   const interval=[...intervals.values()][0];assert.equal(interval.delay,32);
-  for(now=32;now<=640&&intervals.size;now+=32)interval.fn();
-  assert.equal(counts.at(-1),text.length);assert(counts.length<=21);assert.equal(intervals.size,0);
+  for(now=32;now<=1800&&intervals.size;now+=32){interval.fn();if(now===320)at320.push(counts.at(-1));}
+  assert.equal(counts.at(-1),text.length);assert(counts.length<=51);assert.equal(intervals.size,0);
+  assert(now>=text.length*26 && now<=text.length*26+64);
   for(const fn of cleanups)fn?.();
+  }
+  assert.deepEqual(at320,[12,12]);
 });

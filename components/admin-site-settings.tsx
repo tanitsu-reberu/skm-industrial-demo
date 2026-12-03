@@ -8,6 +8,7 @@ import { updateSiteSettingsAction } from "@/lib/site-settings-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { TypewriterText } from "@/components/typewriter-text";
 
 const areaClass = "focus-ring min-w-0 w-full resize-y rounded-md border border-border bg-surface px-3 py-3 text-base leading-7 text-white placeholder:text-muted";
 const labelClass = "mb-1.5 block text-xs font-medium uppercase tracking-wide text-muted";
@@ -49,7 +50,7 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="admin-site-settings-heading" className="font-display text-3xl font-semibold text-white">
-            Оформление и режим работ
+            <TypewriterText text="Оформление и режим работ" delayMs={80} triggerOnView />
           </h2>
           <p className="mt-2 max-w-3xl text-base leading-7 text-muted">
             Снег на сайте, странице входа и в админке. Режим технических работ закрывает только публичные страницы.

@@ -2,12 +2,13 @@ import Link from "next/link";
 import { getAdminSecuritySnapshot, revokeAdminSessionAction } from "@/lib/admin-security";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { TypewriterText } from "@/components/typewriter-text";
 
 export async function AdminSecurity({ before, sessionBefore }: { before?: string; sessionBefore?: string }) {
   const snapshot = await getAdminSecuritySnapshot(before, sessionBefore);
   if (!snapshot) return null;
   return <section className="space-y-5" aria-labelledby="admin-security-heading">
-    <h2 id="admin-security-heading" className="font-display text-3xl font-semibold text-white">Безопасность</h2>
+    <h2 id="admin-security-heading" className="font-display text-3xl font-semibold text-white"><TypewriterText text="Безопасность" delayMs={80} triggerOnView /></h2>
     <p className="text-sm text-muted">Сессии и события входа. Журнал хранится 90 дней; пароли и коды в него не записываются.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       {snapshot.sessions.map(session => <div key={session.token_hash} className="rounded-md border border-border p-4 text-sm text-muted">

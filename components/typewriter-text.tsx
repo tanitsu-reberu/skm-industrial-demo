@@ -6,8 +6,6 @@ import { useReducedMotion } from "@/components/use-reduced-motion";
 
 type TypewriterTextProps = {
   text: string;
-  speedMs?: number;
-  maxDurationMs?: number;
   delayMs?: number;
   triggerOnView?: boolean;
   showCursor?: boolean;
@@ -16,8 +14,6 @@ type TypewriterTextProps = {
 
 export function TypewriterText({
   text,
-  speedMs = 26,
-  maxDurationMs = 1050,
   delayMs = 110,
   triggerOnView = false,
   showCursor = true,
@@ -87,7 +83,9 @@ export function TypewriterText({
     setCount(0);
     setDone(false);
 
-    const stepMs = Math.max(9, Math.min(speedMs, Math.floor(maxDurationMs / Math.max(text.length, 1))));
+    // One cadence across public pages, dialogs and admin tabs. Long titles
+    // take longer instead of accelerating to meet a duration cap.
+    const stepMs = 26;
     let intervalId: number | null = null;
     const startTimer = window.setTimeout(() => {
       const startedAt = window.performance.now();
@@ -107,7 +105,7 @@ export function TypewriterText({
       window.clearTimeout(startTimer);
       if (intervalId) window.clearInterval(intervalId);
     };
-  }, [active, playKey, text, speedMs, maxDurationMs, delayMs, reducedMotion]);
+  }, [active, playKey, text, delayMs, reducedMotion]);
 
   return (
     <span ref={containerRef} className={cn("inline-grid align-baseline", className)}>

@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { InputWithIcon } from "@/components/ui/input-with-icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/utils";
+import { TypewriterText } from "@/components/typewriter-text";
 
 type ContactRequestStatus = "new" | "in_progress" | "processed";
 
@@ -91,7 +92,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
     <section id="contact-requests" className="rounded-lg border border-border bg-card">
       <div className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-2xl font-semibold text-white">Заявки</h2>
+          <h2 className="font-display text-2xl font-semibold text-white"><TypewriterText text="Заявки" delayMs={80} triggerOnView /></h2>
           <p className="mt-1 text-sm leading-6 text-muted">Обращения из формы на сайте: просмотр, статус и удаление.</p>
           <Link href="/admin/telegram" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-primary underline-offset-4">Настройка Telegram →</Link>
         </div>

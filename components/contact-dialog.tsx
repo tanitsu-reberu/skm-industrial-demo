@@ -171,7 +171,7 @@ function ContactDialogBody({ serviceTitle, onClose }: Pick<ContactDialogProps, "
     <>
       <DialogHeader className="skm-stagger-block" style={{ animationDelay: "0ms" }}>
         <DialogTitle>
-          <TypewriterText text="Связаться с СКМ" speedMs={28} maxDurationMs={680} delayMs={90} />
+          <TypewriterText text="Связаться с СКМ" delayMs={90} />
         </DialogTitle>
         <DialogDescription>Оставьте заявку или свяжитесь с нами напрямую.</DialogDescription>
       </DialogHeader>

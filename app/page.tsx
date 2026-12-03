@@ -66,8 +66,6 @@ export default async function HomePage() {
               >
                 <TypewriterText
                   text="Монтаж и обслуживание вентиляции и холодоснабжения в Москве."
-                  speedMs={13}
-                  maxDurationMs={600}
                   delayMs={40}
                 />
               </h1>
@@ -111,7 +109,7 @@ export default async function HomePage() {
               <div>
                 <Badge>О компании</Badge>
                 <h2 className="mt-4 font-display text-3xl font-semibold text-white sm:text-5xl">
-                  <TypewriterText text="Комплексный подход к микроклимату объекта." speedMs={24} maxDurationMs={980} delayMs={90} triggerOnView />
+                  <TypewriterText text="Комплексный подход к микроклимату объекта." delayMs={90} triggerOnView />
                 </h2>
                 <p className="mt-5 text-base leading-8 text-muted">
                   Команда «СКМ» занимается профессиональным монтажом, ремонтом и техническим обслуживанием систем
@@ -155,7 +153,7 @@ export default async function HomePage() {
               <div>
                 <Badge>Популярные услуги</Badge>
                 <h2 className="mt-4 font-display text-3xl font-semibold text-white sm:text-4xl">
-                  <TypewriterText text="Работы для вентиляции и холодоснабжения" speedMs={24} maxDurationMs={950} delayMs={90} triggerOnView />
+                  <TypewriterText text="Работы для вентиляции и холодоснабжения" delayMs={90} triggerOnView />
                 </h2>
               </div>
               <Button asChild variant="secondary" className="w-full sm:w-auto">
@@ -179,7 +177,7 @@ export default async function HomePage() {
               <div className="max-w-2xl">
                 <Badge>Связаться с нами</Badge>
                 <h2 className="mt-4 font-display text-3xl font-semibold text-white">
-                  <TypewriterText text="Обсудить ваш объект" speedMs={26} maxDurationMs={720} delayMs={90} triggerOnView />
+                  <TypewriterText text="Обсудить ваш объект" delayMs={90} triggerOnView />
                 </h2>
                 <p className="mt-4 leading-7 text-muted">
                   Расскажите о задаче по вентиляции, чиллеру, фанкойлам, чистым помещениям или холодоснабжению.

@@ -16,7 +16,7 @@ export function FaqSection() {
         <div className="text-center">
           <Badge>Частые вопросы</Badge>
           <h2 className="mt-4 font-display text-3xl font-semibold text-white sm:text-4xl">
-            <TypewriterText text="Отвечаем на вопросы клиентов" speedMs={24} maxDurationMs={950} delayMs={90} triggerOnView />
+            <TypewriterText text="Отвечаем на вопросы клиентов" delayMs={90} triggerOnView />
           </h2>
         </div>
         <div className="skm-accordion-list mt-8 grid gap-3">
