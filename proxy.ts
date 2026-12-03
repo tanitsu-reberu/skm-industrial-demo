@@ -4,6 +4,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { allowsAdminNetwork } from "@/lib/admin-network";
 import { analyticsPath } from "@/lib/analytics-policy";
+import { getSiteSettings } from "@/lib/site-settings";
 
 const SESSION_COOKIE_NAME = "skm_session";
 
@@ -85,6 +86,32 @@ export async function proxy(request: NextRequest) {
       status: 403,
       headers: { "Cache-Control": "private, no-store, no-transform", "Content-Type": "text/html; charset=utf-8" },
     });
+  }
+
+  // Maintenance keeps operator surfaces (admin, login, APIs, Telegram and
+  // static assets) available while public pages return a clear 503 page.
+  const maintenanceBypass = /^\/(?:admin|login|api|telegram|maintenance|maintenance\.css|_next|logo\.(?:png|webp|svg)|icon\.png|apple-touch-icon\.png|favicon\.ico|manifest\.webmanifest|robots\.txt|sitemap\.xml|sw\.js|services\/[^/]+\.(?:webp|svg|png|jpe?g|avif|ico)|documents\/[^/]+\.docx)(?:\/|$)/.test(pathname);
+  const documentRequest = (request.method === "GET" || request.method === "HEAD")
+    && (request.headers.get("accept")?.includes("text/html") || request.headers.get("rsc") === "1");
+  if (!maintenanceBypass && (documentRequest || request.method === "POST")) {
+    const settings = await getSiteSettings();
+    if (settings.maintenanceEnabled) {
+      if (request.method === "POST") {
+        return new NextResponse("Сайт на техническом обслуживании. Позвоните или напишите нам.", {
+          status: 503,
+          headers: {
+            "Cache-Control": "private, no-store, no-transform",
+            "Content-Type": "text/plain; charset=utf-8",
+            "Retry-After": "3600",
+            "X-Robots-Tag": "noindex, nofollow",
+          },
+        });
+      }
+      const destination = request.nextUrl.clone();
+      destination.pathname = "/maintenance";
+      destination.search = "";
+      return NextResponse.rewrite(destination);
+    }
   }
 
   // Server Actions enforce their own factors/geo; an HTTP redirect here breaks their POST transport.

@@ -4,7 +4,9 @@ import { LockKeyhole, LogOut } from "lucide-react";
 import { AdminDashboard } from "@/components/admin-dashboard";
 import { AdminPanelGate } from "@/components/admin-panel-gate";
 import { AdminServicesManager } from "@/components/admin-services-manager";
+import { AdminSiteSettings } from "@/components/admin-site-settings";
 import { getAllServicesForAdmin } from "@/lib/services-db";
+import { getSiteSettings } from "@/lib/site-settings";
 import { PageTransition } from "@/components/page-transition";
 import { Button } from "@/components/ui/button";
 import { getAdminSnapshot, getAdminPanelAccessState, logoutAction } from "@/lib/actions";
@@ -59,7 +61,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const [snapshot, adminServices] = await Promise.all([getAdminSnapshot({ page: Number(param("page")), query: param("q"), status: param("status") }), getAllServicesForAdmin()]);
+  const [snapshot, adminServices, siteSettings] = await Promise.all([
+    getAdminSnapshot({ page: Number(param("page")), query: param("q"), status: param("status") }),
+    getAllServicesForAdmin(),
+    getSiteSettings(),
+  ]);
 
   return (
     <PageTransition>
@@ -81,6 +87,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
 
         <AdminDashboard {...snapshot} />
+        <AdminSiteSettings settings={siteSettings} />
         <AdminSecurity before={param("auditBefore")} sessionBefore={param("sessionBefore")} />
 
         <section className="mt-12" aria-labelledby="admin-services-heading">

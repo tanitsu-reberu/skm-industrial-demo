@@ -6,7 +6,7 @@ import { dbGet, dbRun } from "@/lib/db";
 
 export type SecurityEvent = "auth.totp" | "auth.password" | "password.setup" | "password.rehash" |
   "session.logout" | "session.panel_close" | "session.revoke" | "contact.status" | "contact.delete" |
-  "service.create" | "service.update" | "service.delete" | "service.upload";
+  "service.create" | "service.update" | "service.delete" | "service.upload" | "settings.update";
 
 export async function requestDiagnostics() {
   const values = await headers();

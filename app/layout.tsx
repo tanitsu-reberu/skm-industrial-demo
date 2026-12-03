@@ -8,6 +8,8 @@ import { JsonLd } from "@/components/json-ld";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
 import { SiteFooter } from "@/components/site-footer";
+import { Snowfall } from "@/components/snowfall";
+import { getSiteSettings } from "@/lib/site-settings";
 import { assetRecoveryScript } from "@/lib/asset-recovery";
 import { organizationJsonLd } from "@/lib/structured-data";
 import { criticalCss } from "@/lib/critical-css";
@@ -78,6 +80,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const requestHeaders = await headers();
+  const settings = await getSiteSettings();
   const miniShell = requestHeaders.get("x-skm-shell") === "telegram";
   return (
     <html lang="ru" className="dark">
@@ -90,15 +93,18 @@ export default async function RootLayout({
         className={`${manrope.variable} font-sans antialiased`}
         style={{ backgroundColor: "#0a0a0a", color: "#ffffff" }}
       >
-        {miniShell ? children : <><div className="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-          <Header />
-          {children}
-          <SiteFooter />
-        </div>
-        <MobileBottomNav />
-        <ServiceWorkerRegistrar />
-        <SiteAnalytics nonce={requestHeaders.get("x-nonce") ?? ""} />
-        <JsonLd data={organizationJsonLd()} /></>}
+        {miniShell ? children : <>
+          {settings.snowEnabled ? <Snowfall intensity={settings.snowIntensity} /> : null}
+          <div className="relative z-10 flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+            <Header />
+            {children}
+            <SiteFooter />
+          </div>
+          <MobileBottomNav />
+          <ServiceWorkerRegistrar />
+          <SiteAnalytics nonce={requestHeaders.get("x-nonce") ?? ""} />
+          <JsonLd data={organizationJsonLd()} />
+        </>}
       </body>
     </html>
   );

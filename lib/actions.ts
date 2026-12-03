@@ -17,6 +17,7 @@ import { recordSecurityEvent, requestDiagnostics } from "@/lib/security-events";
 import { hashPassword, passwordNeedsRehash, verifyPassword } from "@/lib/password";
 import { verifyAdminAuthenticator } from "@/lib/totp";
 import { configuredAdminEmail } from "@/lib/site-config";
+import { getSiteSettings } from "@/lib/site-settings";
 import { allowsAdminNetwork } from "@/lib/admin-network";
 import { headers } from "next/headers";
 
@@ -148,6 +149,10 @@ const contactRequestSchema = z.object({
 });
 
 export async function createContactRequestAction(formData: FormData): Promise<ActionResult> {
+  const siteSettings = await getSiteSettings();
+  if (siteSettings.maintenanceEnabled) {
+    return { ok: false, message: "Сайт на техническом обслуживании. Позвоните или напишите нам — контакты указаны на странице." };
+  }
   if (!contactRequestsEnabled) return { ok: false, message: "Приём заявок через сайт пока закрыт." };
   if (formData.get("privacyConsent") !== "on") return { ok: false, message: privacyConsentMessage };
   if (formData.get("consentVersion") !== contactConsentVersion) {

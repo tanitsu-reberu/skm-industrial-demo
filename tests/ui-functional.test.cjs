@@ -38,6 +38,7 @@ const components = {
   '@/components/admin-panel-gate': { AdminPanelGate: 'fixture-panel-gate' },
   '@/components/admin-security': { AdminSecurity: 'fixture-security' },
   '@/components/admin-services-manager': { AdminServicesManager: 'fixture-services' },
+  '@/components/admin-site-settings': { AdminSiteSettings: 'fixture-site-settings' },
 };
 
 function nodes(tree, ancestors = []) {
@@ -68,6 +69,8 @@ function adminFixture(user, hasAccess) {
     '@/lib/actions': actions,
     '@/lib/auth': { getCurrentUser: async () => state.user },
     '@/lib/services-db': { getAllServicesForAdmin: async () => { calls.push('services'); return []; } },
+    '@/lib/site-settings': { getSiteSettings: async () => ({ snowEnabled: true, snowIntensity: 35, maintenanceEnabled: false,
+      maintenanceTitle: 'Сайт на техническом обслуживании', maintenanceMessage: 'Скоро вернёмся.', maintenanceUntil: '' }) },
   });
   return { actions, calls, render: () => page.default({ searchParams: Promise.resolve({}) }) };
 }
@@ -114,6 +117,7 @@ test('contacts receives a fresh nonce matching request/response CSP without rela
   const { proxy } = load('proxy.ts', {
     '@/lib/admin-network': { allowsAdminNetwork: () => false },
     '@/lib/analytics-policy': load('lib/analytics-policy.ts', {}),
+    '@/lib/site-settings': { getSiteSettings: async () => ({ maintenanceEnabled: false }) },
   });
   const nonces = [];
   for (let index = 0; index < 2; index++) {

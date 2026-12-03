@@ -52,6 +52,13 @@ const form=values=>{const data=new FormData();for(const [key,value] of Object.en
     state.cookies=current;assert.equal(await auth.getCurrentUser(),null);
     await auth.createSession(admin);await auth.createAdminPanelSession(admin.id);await actions.revokeAdminPanelAccessAction();
     assert.equal((await auth.getCurrentUser()).id,admin.id);assert.equal(await auth.hasAdminPanelAccess(admin.id),false);
-    console.log('PASS SQLite schema/session/refresh/contact/dedup/pagination fallback');
+    const siteSettings=load('lib/site-settings.ts');
+    const initial=await siteSettings.getSiteSettings();
+    assert.equal(initial.snowEnabled,true);assert.equal(initial.maintenanceEnabled,false);
+    await siteSettings.updateSiteSettings({...initial,snowIntensity:65,maintenanceEnabled:true,maintenanceTitle:'Тест',maintenanceMessage:'Текст',maintenanceUntil:'до 18:00'});
+    const updated=await siteSettings.getSiteSettings();
+    assert.equal(updated.snowIntensity,65);assert.equal(updated.maintenanceEnabled,true);assert.equal(updated.maintenanceUntil,'до 18:00');
+    await siteSettings.updateSiteSettings({...updated,maintenanceEnabled:false,snowIntensity:35});
+    console.log('PASS SQLite schema/session/refresh/contact/dedup/pagination fallback/site-settings');
   } finally { globalThis.skmLibsql?.close(); }
 })().catch(error=>{console.error(error.message);process.exitCode=1;});
