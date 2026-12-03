@@ -51,7 +51,8 @@ test('accepted real owner OTP emits fixed inline WebApp entry and current-sessio
 
 test('pre-OTP, unknown owner, locked and disabled contexts expose no session controls or Mini access',async t=>{
   const f=await fixture(t);if(!f)return;const api=apiFixture();await logoutTelegram(f.store,f.context);
-  await assert.rejects(handleBotUpdate(f.store,api,message('/requests')),{code:'AUTH_EXPIRED'});
+  assert.equal(await handleBotUpdate(f.store,api,message('/requests')),'login_required');
+  assert.ok(lastSend(api).payload.text.includes('/login'));api.calls.length=0;
   await assert.rejects(reserveMiniLaunch(f.store,launchInput()));assert.equal(api.calls.length,0);
   const unknown=message('/login');unknown.message.from.id=10;
   assert.equal(await handleBotUpdate(f.store,api,unknown),'ignored');assert.equal(api.calls.length,0);
@@ -89,7 +90,7 @@ test('logout button still works after eleven minutes of a live session, revokes 
   assert.equal((await f.pool.query('SELECT 1 FROM telegram_mini_sessions WHERE revoked_at IS NULL')).rowCount,0);
   await assert.rejects(contextFromBearer(f.store,session.bearer),{code:'AUTH_REQUIRED'});
   await assert.rejects(reserveMiniLaunch(f.store,launchInput()));
-  const before=api.calls.length;await assert.rejects(handleBotUpdate(f.store,api,update),{code:'AUTH_EXPIRED'});assert.equal(api.calls.length,before);
+  const before=api.calls.length;assert.equal(await handleBotUpdate(f.store,api,update),'login_required');assert.equal(api.calls.length,before+2);
 });
 
 test('text logout remains available; stale button cannot revoke a later genuine OTP session or parse source text as a command',async t=>{
@@ -99,7 +100,7 @@ test('text logout remains available; stale button cannot revoke a later genuine 
   controls(await login(f,api));
   const before=(await f.pool.query('SELECT session_id,auth_generation FROM telegram_auth_state')).rows[0];
   for(const text of [old.payload.text,'/logout']){
-    await assert.rejects(handleBotUpdate(f.store,api,callback(data,old,{text})),{code:'FORBIDDEN'});
+    assert.equal(await handleBotUpdate(f.store,api,callback(data,old,{text})),'stale_button');
     assert.deepEqual((await f.pool.query('SELECT session_id,auth_generation FROM telegram_auth_state')).rows[0],before);
   }
 });
@@ -115,4 +116,16 @@ test('opening keeps request new; only explicit receipt button acknowledges displ
   const row=(await f.pool.query('SELECT read_through_seq,activity_seq FROM contact_conversations WHERE contact_id=$1',[id])).rows[0];
   assert.equal(row.read_through_seq,row.activity_seq);
   assert.match(lastSend(api).payload.text,/зафиксировано/);
+});
+
+test('plain owner OTP uses the current challenge and expired commands give a login prompt',async t=>{
+ const f=await fixture(t);if(!f)return;const api=apiFixture();
+ await logoutTelegram(f.store,f.context);
+ assert.equal(await handleBotUpdate(f.store,api,message('/new')),'login_required');
+ assert.equal(await handleBotUpdate(f.store,api,message('123456')),'expired_context');
+ await handleBotUpdate(f.store,api,message('/login'));
+ const now=(await f.pool.query('SELECT clock_timestamp() AS now')).rows[0].now;
+ const code=authenticatorCode(secret,Math.floor(+new Date(now)/30000));
+ assert.equal(await handleBotUpdate(f.store,api,message(code)),'accepted');
+ assert.equal(await handleBotUpdate(f.store,api,message('/new')),'handled');
 });
