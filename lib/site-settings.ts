@@ -13,7 +13,7 @@ export type SiteSettings = {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   snowEnabled: true,
-  snowIntensity: 35,
+  snowIntensity: 40,
   maintenanceEnabled: false,
   maintenanceTitle: "Сайт на техническом обслуживании",
   maintenanceMessage: "Мы обновляем сайт и скоро вернёмся. Если вопрос срочный — позвоните или напишите нам.",

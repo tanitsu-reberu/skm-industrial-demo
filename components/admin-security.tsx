@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export async function AdminSecurity({ before, sessionBefore }: { before?: string; sessionBefore?: string }) {
   const snapshot = await getAdminSecuritySnapshot(before, sessionBefore);
   if (!snapshot) return null;
-  return <section className="mt-12 space-y-5" aria-labelledby="admin-security-heading">
+  return <section className="space-y-5" aria-labelledby="admin-security-heading">
     <h2 id="admin-security-heading" className="font-display text-3xl font-semibold text-white">Безопасность</h2>
     <p className="text-sm text-muted">Сессии и события входа. Журнал хранится 90 дней; пароли и коды в него не записываются.</p>
     <div className="grid gap-3 sm:grid-cols-2">

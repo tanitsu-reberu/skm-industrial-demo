@@ -39,6 +39,7 @@ const components = {
   '@/components/admin-security': { AdminSecurity: 'fixture-security' },
   '@/components/admin-services-manager': { AdminServicesManager: 'fixture-services' },
   '@/components/admin-site-settings': { AdminSiteSettings: 'fixture-site-settings' },
+  '@/components/admin-tabs': { AdminTabs: 'fixture-admin-tabs' },
 };
 
 function nodes(tree, ancestors = []) {
@@ -61,7 +62,7 @@ function adminFixture(user, hasAccess) {
       calls.push('panel-access');
       return { hasAccess: state.hasAccess, hasPassword: true };
     },
-    getAdminSnapshot: async () => { calls.push('snapshot'); return { contactRequests: [] }; },
+    getAdminSnapshot: async () => { calls.push('snapshot'); return { contactRequests: [], counts: { new: 0, in_progress: 0, processed: 0 } }; },
     logoutAction: async () => { calls.push('logout'); state.user = null; state.hasAccess = false; },
   };
   const page = load('app/(with-loading)/admin/page.tsx', {

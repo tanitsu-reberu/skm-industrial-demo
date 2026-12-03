@@ -5,6 +5,7 @@ import { AdminDashboard } from "@/components/admin-dashboard";
 import { AdminPanelGate } from "@/components/admin-panel-gate";
 import { AdminServicesManager } from "@/components/admin-services-manager";
 import { AdminSiteSettings } from "@/components/admin-site-settings";
+import { AdminTabs } from "@/components/admin-tabs";
 import { getAllServicesForAdmin } from "@/lib/services-db";
 import { getSiteSettings } from "@/lib/site-settings";
 import { PageTransition } from "@/components/page-transition";
@@ -86,21 +87,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </form>
         </div>
 
-        <AdminDashboard {...snapshot} />
-        <AdminSiteSettings settings={siteSettings} />
-        <AdminSecurity before={param("auditBefore")} sessionBefore={param("sessionBefore")} />
-
-        <section className="mt-12" aria-labelledby="admin-services-heading">
-          <h2 id="admin-services-heading" className="font-display text-3xl font-semibold text-white">
-            Каталог услуг
-          </h2>
-          <p className="mt-2 max-w-3xl text-base leading-7 text-muted">
-            Создание и редактирование услуг: описание, цены, фотографии и SEO. Изменения сразу попадают на сайт.
-          </p>
-          <div className="mt-6">
-            <AdminServicesManager services={adminServices} />
-          </div>
-        </section>
+        <AdminTabs
+          newCount={snapshot.counts.new}
+          serviceCount={adminServices.length}
+          requests={<AdminDashboard {...snapshot} />}
+          services={
+            <div>
+              <div className="mb-6">
+                <h2 id="admin-services-heading" className="font-display text-3xl font-semibold text-white">
+                  Каталог услуг
+                </h2>
+                <p className="mt-2 max-w-3xl text-base leading-7 text-muted">
+                  Создание и редактирование услуг: описание, цены, фотографии и SEO. Изменения сразу попадают на сайт.
+                </p>
+              </div>
+              <AdminServicesManager services={adminServices} />
+            </div>
+          }
+          appearance={<AdminSiteSettings settings={siteSettings} />}
+          security={<AdminSecurity before={param("auditBefore")} sessionBefore={param("sessionBefore")} />}
+        />
       </main>
     </PageTransition>
   );

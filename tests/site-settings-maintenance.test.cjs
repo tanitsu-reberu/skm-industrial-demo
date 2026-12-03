@@ -143,6 +143,25 @@ test('settings action requires the admin panel access and validates bounds', asy
   assert.equal(updates.length, 1);
 });
 
+test('admin workspace exposes accessible tabs for every section', () => {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { AdminTabs } = loadModule('components/admin-tabs.tsx');
+  const html = renderToStaticMarkup(React.createElement(AdminTabs, {
+    requests: 'requests-panel', services: 'services-panel', appearance: 'appearance-panel', security: 'security-panel',
+    newCount: 2, serviceCount: 12,
+  }));
+  assert.match(html, /role="tablist"/);
+  assert.match(html, /role="tab"/);
+  assert.match(html, /role="tabpanel"/);
+  assert.match(html, /aria-selected="true"/);
+  assert.match(html, /Заявки/);
+  assert.match(html, /Снег и режим работ/);
+  assert.match(html, /Безопасность/);
+  assert.match(html, /requests-panel/);
+  assert.match(fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8'), /admin-tab-panel/);
+});
+
 test('snow layer is non-interactive, reduced-motion aware and bounded', () => {
   const source = fs.readFileSync(path.join(root, 'components/snowfall.tsx'), 'utf8');
   assert.match(source, /pointer-events-none/);
@@ -153,5 +172,5 @@ test('snow layer is non-interactive, reduced-motion aware and bounded', () => {
   assert.match(source, /visibilitychange/);
   assert.match(source, /Math\.sin/);
   assert.match(source, /MAX_FLAKES/);
-  assert.match(source, /admin\|login\|telegram\|maintenance/);
+  assert.match(source, /telegram\|maintenance/);
 });

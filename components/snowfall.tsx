@@ -13,13 +13,82 @@ type Flake = {
   sway: number;
   phase: number;
   alpha: number;
+  rotation: number;
+  spin: number;
+  sprite: number;
 };
 
-const MIN_FLAKES = 24;
-const MAX_FLAKES = 180;
+const MIN_FLAKES = 28;
+const MAX_FLAKES = 160;
+const SPRITE_SIZE = 96;
 
 function random(min: number, max: number) {
   return min + Math.random() * (max - min);
+}
+
+/**
+ * Pre-rendered crystal: six arms with small branches and a hexagonal core.
+ * Sprites keep the per-frame work to one drawImage per flake instead of dozens
+ * of path operations, which matters on a long public page.
+ */
+function makeFlakeSprite(variant: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = SPRITE_SIZE;
+  canvas.height = SPRITE_SIZE;
+  const context = canvas.getContext("2d");
+  if (!context) return canvas;
+
+  const center = SPRITE_SIZE / 2;
+  const arm = SPRITE_SIZE * 0.36;
+  context.translate(center, center);
+  context.strokeStyle = "rgba(255,255,255,0.92)";
+  context.fillStyle = "rgba(255,255,255,0.92)";
+  context.lineWidth = 3.2;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.shadowColor = "rgba(255,255,255,0.55)";
+  context.shadowBlur = 1.5;
+
+  const branches = variant === 0 ? [0.44, 0.64, 0.8] : variant === 1 ? [0.52, 0.73] : [0.4, 0.6, 0.79];
+  for (let index = 0; index < 6; index += 1) {
+    context.save();
+    context.rotate(index * (Math.PI / 3));
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(0, -arm);
+    context.stroke();
+
+    for (const position of branches) {
+      const y = -arm * position;
+      const length = arm * (1 - position) * (variant === 2 ? 0.42 : 0.56);
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(length * 0.58, y - length * 0.82);
+      context.moveTo(0, y);
+      context.lineTo(-length * 0.58, y - length * 0.82);
+      context.stroke();
+    }
+
+    if (variant !== 1) {
+      context.beginPath();
+      context.arc(0, -arm, 2.6, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  context.beginPath();
+  for (let index = 0; index < 6; index += 1) {
+    const angle = index * (Math.PI / 3);
+    const x = Math.cos(angle) * 5.2;
+    const y = Math.sin(angle) * 5.2;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fill();
+
+  return canvas;
 }
 
 export function Snowfall({ intensity }: { intensity: number }) {
@@ -27,7 +96,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
   const pathname = usePathname();
   const reducedMotion = useReducedMotion();
   const level = Math.max(0, Math.min(100, Math.round(intensity)));
-  const hidden = /^\/(?:admin|login|telegram|maintenance)(?:\/|$)/.test(pathname);
+  const hidden = /^\/(?:telegram|maintenance)(?:\/|$)/.test(pathname);
 
   useEffect(() => {
     if (hidden || level <= 0) return;
@@ -36,6 +105,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
     const context = canvas.getContext("2d");
     if (!context) return;
 
+    const sprites = [makeFlakeSprite(0), makeFlakeSprite(1), makeFlakeSprite(2)];
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -44,13 +114,16 @@ export function Snowfall({ intensity }: { intensity: number }) {
 
     const makeFlake = (initial: boolean): Flake => ({
       x: random(0, width),
-      y: initial ? random(0, height) : random(-32, -4),
-      radius: random(0.7, 2.5),
-      speed: random(14, 52),
+      y: initial ? random(0, height) : random(-36, -4),
+      radius: random(1.1, 4.6),
+      speed: random(13, 48),
       drift: random(-7, 7),
       sway: random(3, 13),
       phase: random(0, Math.PI * 2),
-      alpha: random(0.24, 0.72),
+      alpha: random(0.22, 0.76),
+      rotation: random(0, Math.PI * 2),
+      spin: random(-0.36, 0.36),
+      sprite: Math.floor(random(0, 3)),
     });
 
     const resize = () => {
@@ -62,7 +135,8 @@ export function Snowfall({ intensity }: { intensity: number }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(MAX_FLAKES, Math.max(MIN_FLAKES, (width * height / 24000) * (level / 50))));
+      context.imageSmoothingEnabled = true;
+      const count = Math.round(Math.min(MAX_FLAKES, Math.max(MIN_FLAKES, (width * height / 26000) * (level / 50))));
       flakes = Array.from({ length: count }, () => makeFlake(true));
       draw(0, 0);
     };
@@ -73,18 +147,23 @@ export function Snowfall({ intensity }: { intensity: number }) {
         if (delta > 0) {
           flake.y += flake.speed * delta;
           flake.x += (flake.drift + Math.sin(now * 0.0007 + flake.phase) * flake.sway) * delta;
+          flake.rotation += flake.spin * delta;
           if (flake.y - flake.radius > height) {
-            flake.y = random(-32, -4);
+            flake.y = random(-36, -4);
             flake.x = random(0, width);
           }
           if (flake.x < -flake.radius) flake.x = width + flake.radius;
           if (flake.x > width + flake.radius) flake.x = -flake.radius;
         }
-        context.beginPath();
-        context.fillStyle = `rgba(255,255,255,${flake.alpha})`;
-        context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-        context.fill();
+        const size = Math.max(6, flake.radius * 3.4);
+        context.save();
+        context.translate(flake.x, flake.y);
+        context.rotate(flake.rotation);
+        context.globalAlpha = flake.alpha;
+        context.drawImage(sprites[flake.sprite], -size / 2, -size / 2, size, size);
+        context.restore();
       }
+      context.globalAlpha = 1;
     };
 
     const tick = (now: number) => {

@@ -41,7 +41,7 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
   }
 
   return (
-    <section className="mt-12" aria-labelledby="admin-site-settings-heading">
+    <section aria-labelledby="admin-site-settings-heading">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="admin-site-settings-heading" className="font-display text-3xl font-semibold text-white">
