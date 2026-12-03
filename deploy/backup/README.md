@@ -236,6 +236,22 @@ secrets rather than resetting working sessions. Verify normal admin login and
 one explicitly authorized synthetic mail after controlled cutover. The
 automatic restore proof does not send mail or modify production.
 
+### Build profile for a small recovery host
+
+The recovery rehearsal on the separate `tanitsu-cloud` host measured a
+1200 MiB container limit. The first build was OOM-killed; the successful retry
+used an isolated copy of the release tree with these limits:
+
+- container: `--memory=1200m --memory-swap=1200m --cpus=1 --pids-limit=512`;
+- build environment: `NODE_OPTIONS=--max-old-space-size=384`;
+- isolated copy only: `experimental.cpus: 1` in `next.config.ts`.
+
+Do not put these limits into the production configuration. Build the exact
+release commit with `npm ci --no-audit --no-fund && npm run build`, record the
+commit and the exit code, then verify `/api/health/otp` and the admin/contact
+smoke checks from the restored contour. The measured 8m21s includes restore,
+build, retry and checks; it is not a guaranteed RTO.
+
 ## Local checks and references
 
 `python3 -m unittest discover -s tests -p test_offsite_backup.py -v` (Linux).
