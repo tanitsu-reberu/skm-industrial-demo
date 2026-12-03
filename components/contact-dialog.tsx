@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { TypewriterText } from "@/components/typewriter-text";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ type ContactDialogProps = {
   serviceTitle?: string;
 };
 
-function ContactRequestForm({ serviceTitle }: Pick<ContactDialogProps, "serviceTitle">) {
+function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps, "serviceTitle"> & { onSuccess: () => void }) {
   const id = useId();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -39,6 +40,7 @@ function ContactRequestForm({ serviceTitle }: Pick<ContactDialogProps, "serviceT
           announceAnalyticsGoal("contact_request_success");
           form.reset();
           setConsentChecked(false);
+          onSuccess();
         }
       } catch {
         setResult({ ok: false, message: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам." });
@@ -135,29 +137,60 @@ function ContactRequestForm({ serviceTitle }: Pick<ContactDialogProps, "serviceT
         </Button>
       </div>
       {!contactRequestsEnabled ? <p className="skm-stagger-block text-sm text-muted" style={{ animationDelay: "370ms" }}>Приём заявок через сайт пока закрыт.</p> : null}
-      {result ? (
-        <p role={result.ok ? "status" : "alert"} className="text-sm leading-6 text-white">{result.message}</p>
+      {result && !result.ok ? (
+        <p role="alert" className="text-sm leading-6 text-white">{result.message}</p>
       ) : null}
     </form>
   );
 }
 
-export function ContactDialog({ children, serviceTitle }: ContactDialogProps) {
+function ContactDialogBody({ serviceTitle, onClose }: Pick<ContactDialogProps, "serviceTitle"> & { onClose: () => void }) {
+  const [submitted, setSubmitted] = useState(false);
+  const successTitle = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (submitted) successTitle.current?.focus();
+  }, [submitted]);
+
+  if (submitted) {
+    return (
+      <div className="flex min-h-[360px] flex-col items-center justify-center py-8 text-center animate-in fade-in-0 zoom-in-95 duration-300 motion-reduce:animate-none">
+        <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-primary/30 bg-primary/10" aria-hidden="true">
+          <CheckCircle2 className="h-11 w-11 text-primary" strokeWidth={1.75} />
+        </div>
+        <DialogHeader className="mb-8 max-w-sm space-y-3 pr-0">
+          <DialogTitle ref={successTitle} tabIndex={-1} className="text-3xl focus:outline-none">Заявка отправлена</DialogTitle>
+          <DialogDescription>Спасибо за обращение. Мы свяжемся с вами по указанным контактам.</DialogDescription>
+        </DialogHeader>
+        <Button type="button" className="w-full sm:max-w-xs" onClick={onClose}>Закрыть</Button>
+      </div>
+    );
+  }
+
   return (
-    <Dialog>
+    <>
+      <DialogHeader className="skm-stagger-block" style={{ animationDelay: "0ms" }}>
+        <DialogTitle>
+          <TypewriterText text="Связаться с СКМ" speedMs={28} maxDurationMs={680} delayMs={90} />
+        </DialogTitle>
+        <DialogDescription>Оставьте заявку или свяжитесь с нами напрямую.</DialogDescription>
+      </DialogHeader>
+      <ContactRequestForm serviceTitle={serviceTitle} onSuccess={() => setSubmitted(true)} />
+      <div className="skm-stagger-block mt-4 flex flex-wrap gap-3 text-sm text-muted" style={{ animationDelay: "390ms" }}>
+        <a className="focus-ring min-h-11 content-center underline underline-offset-4" href={siteConfig.phoneHref}>Позвонить</a>
+        <a className="focus-ring min-h-11 content-center underline underline-offset-4" href={siteConfig.emailHref}>Написать на почту</a>
+      </div>
+    </>
+  );
+}
+
+export function ContactDialog({ children, serviceTitle }: ContactDialogProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
-        <DialogHeader className="skm-stagger-block" style={{ animationDelay: "0ms" }}>
-          <DialogTitle>
-            <TypewriterText text="Связаться с СКМ" speedMs={28} maxDurationMs={680} delayMs={90} />
-          </DialogTitle>
-          <DialogDescription>Оставьте заявку или свяжитесь с нами напрямую.</DialogDescription>
-        </DialogHeader>
-        <ContactRequestForm serviceTitle={serviceTitle} />
-        <div className="skm-stagger-block mt-4 flex flex-wrap gap-3 text-sm text-muted" style={{ animationDelay: "390ms" }}>
-          <a className="focus-ring min-h-11 content-center underline underline-offset-4" href={siteConfig.phoneHref}>Позвонить</a>
-          <a className="focus-ring min-h-11 content-center underline underline-offset-4" href={siteConfig.emailHref}>Написать на почту</a>
-        </div>
+        <ContactDialogBody serviceTitle={serviceTitle} onClose={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
