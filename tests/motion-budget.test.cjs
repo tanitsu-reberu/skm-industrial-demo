@@ -17,13 +17,13 @@ function load(file, mocks, globals) {
   return fixtureModule.exports;
 }
 
-function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2}={}) {
-  let paints=0, next=0;
+function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=false,screenHeight=height}={}) {
+  let paints=0, next=0, buffers=0, canvasWidth=0, canvasHeight=0;
   const effects=[], frames=new Map(), listeners={};
   const ctx=new Proxy({clearRect(){paints++;}}, {get:(target,key)=>target[key] ?? (()=>{})});
-  const canvas={width:0,height:0,style:{},getContext:()=>ctx};
+  const canvas={get width(){return canvasWidth;},set width(value){canvasWidth=value;buffers++;},get height(){return canvasHeight;},set height(value){canvasHeight=value;buffers++;},style:{},getContext:()=>ctx};
   const document={hidden,createElement:()=>({getContext:()=>ctx}),addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
-  const window={innerWidth:width,innerHeight:height,devicePixelRatio:dpr,
+  const window={innerWidth:width,innerHeight:height,devicePixelRatio:dpr,screen:{height:screenHeight},matchMedia:()=>({matches:coarse}),
     requestAnimationFrame:fn=>{frames.set(++next,fn);return next;},cancelAnimationFrame:id=>frames.delete(id),
     addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
   const {Snowfall}=load('components/snowfall.tsx',{
@@ -31,7 +31,7 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2}={}) {
     'next/navigation':{usePathname:()=> '/'},'@/components/use-reduced-motion':{useReducedMotion:()=>reduced},
   },{window,document,Math});
   Snowfall({intensity:80});const cleanup=effects[0]();
-  return {canvas,document,listeners,frames,cleanup,paints:()=>paints,
+  return {canvas,document,window,listeners,frames,cleanup,paints:()=>paints,buffers:()=>buffers,
     tick(time){const active=[...frames];frames.clear();for(const [,fn] of active)fn(time);}};
 }
 
@@ -54,6 +54,23 @@ test('snow pauses in hidden tabs and cancels listeners/frames on unmount',()=>{
 
 test('reduced motion and initially hidden tabs never start a continuous snow loop',()=>{
   for(const options of [{reduced:true},{hidden:true}]){const s=snow(options);assert.equal(s.frames.size,0);assert.equal(s.paints(),1);s.cleanup();}
+});
+
+test('mobile address-bar resize storms do not recreate snow or reallocate canvas',()=>{
+  const s=snow({width:390,height:844,coarse:true,screenHeight:915});
+  const buffers=s.buffers();
+  for(let i=0;i<100;i++){s.window.innerHeight=780+i;s.listeners.resize();}
+  assert(s.frames.size<=2,'resize events must coalesce into one frame');
+  s.tick(100);assert.equal(s.buffers(),buffers);assert.equal(s.canvas.style.height,'915px');
+  s.cleanup();assert.equal(s.frames.size,0);
+});
+
+test('orientation changes still resize the snow canvas once',()=>{
+  const s=snow({width:390,height:844,coarse:true,screenHeight:915});const buffers=s.buffers();
+  s.window.innerWidth=844;s.window.innerHeight=390;s.window.screen.height=390;
+  for(let i=0;i<30;i++)s.listeners.resize();s.tick(100);
+  assert.equal(s.buffers(),buffers+2);assert.equal(s.canvas.style.width,'844px');assert.equal(s.canvas.style.height,'390px');
+  s.cleanup();
 });
 
 test('typewriter uses the same character cadence for short and long headings',()=>{

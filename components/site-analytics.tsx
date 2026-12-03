@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { analyticsConsentKey, analyticsPath, metrikaId } from "@/lib/analytics-policy";
+import { analyticsConsentKey, analyticsPath, analyticsSettingsEvent, createAnalyticsConsent, readAnalyticsConsent, metrikaId } from "@/lib/analytics-policy";
 import { analyticsGoalEvent, contactLinkGoal, isAnalyticsGoal } from "@/lib/analytics-events";
 
 type Metrika = ((...args: unknown[]) => void) & { a?: unknown[][]; l?: number };
@@ -14,16 +14,37 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
   const [choice, setChoice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState(false);
+  const bannerRef = useRef<HTMLElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const read = () => {
-      try { setChoice(localStorage.getItem(analyticsConsentKey)); } catch { setChoice(null); }
+      try {
+        const raw = localStorage.getItem(analyticsConsentKey);
+        const consent = readAnalyticsConsent(raw);
+        setChoice(consent?.choice ?? null);
+        if (consent && raw === consent.choice) {
+          try { localStorage.setItem(analyticsConsentKey, JSON.stringify(consent)); } catch { /* Honor the previous choice for this visit. */ }
+        }
+      } catch { setChoice(null); }
       setReady(true);
     };
     read();
+    const openSettings = () => {
+      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setSettings(true);
+    };
     window.addEventListener("storage", read);
-    return () => window.removeEventListener("storage", read);
+    window.addEventListener(analyticsSettingsEvent, openSettings);
+    return () => {
+      window.removeEventListener("storage", read);
+      window.removeEventListener(analyticsSettingsEvent, openSettings);
+    };
   }, []);
+
+  useEffect(() => {
+    if (settings) bannerRef.current?.focus();
+  }, [settings]);
 
   useEffect(() => {
     // A client-side navigation must not retain a third-party library in admin.
@@ -80,16 +101,17 @@ export function SiteAnalytics({ nonce }: { nonce: string }) {
   }, [choice, nonce, publicPath]);
 
   function choose(value: "allow" | "deny") {
-    try { localStorage.setItem(analyticsConsentKey, value); } catch { /* This visit only. */ }
+    try { localStorage.setItem(analyticsConsentKey, JSON.stringify(createAnalyticsConsent(value))); } catch { /* This visit only. */ }
     setChoice(value);
     setSettings(false);
+    if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
     // Reload on withdrawal to remove the third-party library from this document.
     if (value === "deny" && window.ym) window.location.reload();
   }
 
   if (!ready || !publicPath) return null;
-  if (choice && !settings) return <button type="button" className="fixed bottom-20 left-3 z-40 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted md:bottom-3" onClick={() => setSettings(true)}>Настройки аналитики</button>;
-  return <section aria-label="Настройки аналитики" className="fixed bottom-20 left-3 right-3 z-50 mx-auto max-w-xl rounded-2xl border border-border bg-surface p-5 shadow-xl md:bottom-4">
+  if (choice && !settings) return null;
+  return <section ref={bannerRef} tabIndex={-1} aria-label="Настройки аналитики" className="fixed bottom-20 left-3 right-3 z-50 mx-auto max-w-xl rounded-2xl border border-border bg-surface p-5 shadow-xl outline-none md:bottom-4">
     <p className="font-semibold text-white">Статистика посещений</p>
     <p className="mt-2 text-sm text-muted">С вашего согласия Яндекс Метрика использует cookie и данные о посещении для статистики сайта. Без записи форм и сеансов. Можно отказаться — сайт продолжит работать. <a className="underline" href="/politika">Политика обработки данных</a></p>
     <div className="mt-4 flex flex-wrap gap-3">

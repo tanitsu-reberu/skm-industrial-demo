@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { privacyPolicyPath } from "@/lib/privacy-policy";
 import { siteConfig } from "@/lib/site-config";
+import { CookieSettingsLink } from "@/components/cookie-settings-link";
 
 export function SiteFooter() {
   return (
@@ -27,6 +28,7 @@ export function SiteFooter() {
           <Link href={privacyPolicyPath} className="inline-flex min-h-11 items-center text-muted transition hover:text-white">
             Политика обработки персональных данных
           </Link>
+          <CookieSettingsLink />
           <p className="text-muted">© {new Date().getFullYear()} {siteConfig.shortName}</p>
         </div>
       </div>

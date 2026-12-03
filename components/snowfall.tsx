@@ -111,6 +111,8 @@ export function Snowfall({ intensity }: { intensity: number }) {
     let width = 0;
     let height = 0;
     let frame = 0;
+    let resizeFrame = 0;
+    let pixelRatio = 0;
     let previous = 0;
     let flakes: Flake[] = [];
 
@@ -129,10 +131,20 @@ export function Snowfall({ intensity }: { intensity: number }) {
     });
 
     const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
+      const nextWidth = window.innerWidth;
+      // Mobile browser chrome changes innerHeight during a scroll. Keep a
+      // screen-sized canvas so those events neither reset flakes nor allocate
+      // a new backing store at every step of the address-bar animation.
+      const mobile = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+      const nextHeight = mobile ? Math.max(window.innerHeight, window.screen?.height || 0) : window.innerHeight;
       const dpr = Math.min(window.devicePixelRatio || 1, 2,
-        Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, width * height)));
+        Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, nextWidth * nextHeight)));
+      if (nextWidth === width && nextHeight === height && dpr === pixelRatio) return;
+      const oldWidth = width;
+      const oldHeight = height;
+      width = nextWidth;
+      height = nextHeight;
+      pixelRatio = dpr;
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
@@ -141,8 +153,22 @@ export function Snowfall({ intensity }: { intensity: number }) {
       context.imageSmoothingEnabled = true;
       const density = Math.max(MIN_FLAKES, width * height / 26000);
       const count = Math.max(3, Math.round(Math.min(MAX_FLAKES, density * (level / 50))));
-      flakes = Array.from({ length: count }, () => makeFlake(true));
+      // Preserve trajectories through real resizes/rotation as well.
+      for (const flake of flakes) {
+        flake.x *= width / Math.max(1, oldWidth);
+        flake.y *= height / Math.max(1, oldHeight);
+      }
+      flakes = flakes.slice(0, count);
+      while (flakes.length < count) flakes.push(makeFlake(true));
       draw(0, 0);
+    };
+
+    const onResize = () => {
+      if (document.hidden || resizeFrame !== 0) return;
+      resizeFrame = window.requestAnimationFrame(() => {
+        resizeFrame = 0;
+        resize();
+      });
     };
 
     const draw = (now: number, delta: number) => {
@@ -187,9 +213,12 @@ export function Snowfall({ intensity }: { intensity: number }) {
     const onVisibility = () => {
       if (document.hidden) {
         window.cancelAnimationFrame(frame);
+        window.cancelAnimationFrame(resizeFrame);
         frame = 0;
+        resizeFrame = 0;
         return;
       }
+      resize();
       if (!reducedMotion && frame === 0) {
         previous = 0;
         frame = window.requestAnimationFrame(tick);
@@ -198,12 +227,13 @@ export function Snowfall({ intensity }: { intensity: number }) {
 
     resize();
     if (!reducedMotion && !document.hidden) frame = window.requestAnimationFrame(tick);
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
+      window.cancelAnimationFrame(resizeFrame);
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [hidden, level, reducedMotion]);
