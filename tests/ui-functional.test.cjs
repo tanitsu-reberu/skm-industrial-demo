@@ -119,6 +119,7 @@ test('contacts receives a fresh nonce matching request/response CSP without rela
     '@/lib/admin-network': { allowsAdminNetwork: () => false },
     '@/lib/analytics-policy': load('lib/analytics-policy.ts', {}),
     '@/lib/site-settings': { getSiteSettings: async () => ({ maintenanceEnabled: false }) },
+    '@/app/maintenance/route': { GET: async () => { throw new Error('maintenance must stay off'); } },
   });
   const nonces = [];
   for (let index = 0; index < 2; index++) {

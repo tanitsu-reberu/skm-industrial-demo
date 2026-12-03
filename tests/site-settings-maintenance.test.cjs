@@ -37,21 +37,25 @@ const baseSettings = {
   maintenanceUntil: '',
 };
 
-test('maintenance rewrites public documents and leaves operator surfaces alone', async () => {
+test('maintenance renders 503 directly behind HTTPS termination and leaves operator surfaces alone', async () => {
   const { proxy } = loadModule('proxy.ts', {
+    '@/app/maintenance/route': loadModule('app/maintenance/route.ts', { '@/lib/site-settings': { getSiteSettings: async () => baseSettings }, '@/lib/site-config': { siteConfig: {phone:'СКМ',phoneHref:'tel:+79011860812',email:'i@ooo-skmoscow.ru',emailHref:'mailto:i@ooo-skmoscow.ru',companyName:'СКМ',inn:'9717171905'} } }),
     '@/lib/site-settings': { getSiteSettings: async () => baseSettings },
     '@/lib/admin-network': { allowsAdminNetwork: () => true },
     '@/lib/analytics-policy': { analyticsPath: () => null },
   });
   const page = await proxy(new NextRequest('https://service-skm.ru/services', { headers: { accept: 'text/html' } }));
-  assert.match(page.headers.get('x-middleware-rewrite') ?? '', /\/maintenance$/);
+  assert.equal(page.status, 503);
+  assert.equal(page.headers.get('x-middleware-rewrite'), null);
+  assert.equal(page.headers.get('retry-after'), '3600');
+  assert.match(await page.text(), /Сайт на техническом обслуживании/);
 
   for (const accept of [undefined, '*/*', 'application/json']) {
     const response = await proxy(new NextRequest('https://service-skm.ru/services', { headers: accept ? { accept } : {} }));
-    assert.match(response.headers.get('x-middleware-rewrite') ?? '', /\/maintenance$/);
+    assert.equal(response.status, 503);
   }
   const head = await proxy(new NextRequest('https://service-skm.ru/services', { method: 'HEAD' }));
-  assert.match(head.headers.get('x-middleware-rewrite') ?? '', /\/maintenance$/);
+  assert.equal(head.status, 503);
 
   const admin = await proxy(new NextRequest('https://service-skm.ru/admin', { headers: { accept: 'text/html' } }));
   assert.equal(admin.status, 307);
@@ -67,6 +71,7 @@ test('maintenance rewrites public documents and leaves operator surfaces alone',
 
 test('maintenance off leaves public documents untouched', async () => {
   const { proxy } = loadModule('proxy.ts', {
+    '@/app/maintenance/route': loadModule('app/maintenance/route.ts', { '@/lib/site-settings': { getSiteSettings: async () => baseSettings }, '@/lib/site-config': { siteConfig: {phone:'СКМ',phoneHref:'tel:+79011860812',email:'i@ooo-skmoscow.ru',emailHref:'mailto:i@ooo-skmoscow.ru',companyName:'СКМ',inn:'9717171905'} } }),
     '@/lib/site-settings': { getSiteSettings: async () => ({ ...baseSettings, maintenanceEnabled: false }) },
     '@/lib/admin-network': { allowsAdminNetwork: () => true },
     '@/lib/analytics-policy': { analyticsPath: () => null },
@@ -102,6 +107,7 @@ test('maintenance route returns a branded 503 and escapes admin text', async () 
 
 test('maintenance route redirects when maintenance is off', async () => {
   const { GET } = loadModule('app/maintenance/route.ts', {
+    '@/app/maintenance/route': loadModule('app/maintenance/route.ts', { '@/lib/site-settings': { getSiteSettings: async () => baseSettings }, '@/lib/site-config': { siteConfig: {phone:'СКМ',phoneHref:'tel:+79011860812',email:'i@ooo-skmoscow.ru',emailHref:'mailto:i@ooo-skmoscow.ru',companyName:'СКМ',inn:'9717171905'} } }),
     '@/lib/site-settings': { getSiteSettings: async () => ({ ...baseSettings, maintenanceEnabled: false }) },
     '@/lib/site-config': { siteConfig: { phone: '', phoneHref: '', email: '', emailHref: '', companyName: '', inn: '' } },
   });

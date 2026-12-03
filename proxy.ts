@@ -5,6 +5,7 @@ import path from "node:path";
 import { allowsAdminNetwork } from "@/lib/admin-network";
 import { analyticsPath } from "@/lib/analytics-policy";
 import { getSiteSettings } from "@/lib/site-settings";
+import { GET as renderMaintenance } from "@/app/maintenance/route";
 
 const SESSION_COOKIE_NAME = "skm_session";
 
@@ -106,10 +107,9 @@ export async function proxy(request: NextRequest) {
           },
         });
       }
-      const destination = request.nextUrl.clone();
-      destination.pathname = "/maintenance";
-      destination.search = "";
-      return NextResponse.rewrite(destination);
+      // Return the local document directly. Behind TLS termination an absolute
+      // rewrite can incorrectly proxy HTTPS into the HTTP-only Next listener.
+      return renderMaintenance(request);
     }
   }
 
