@@ -60,6 +60,12 @@ export async function startDatabaseBridge() {
       await connect(home, { ...databaseConfig, sock: stream });
       jump.once("close", reset);
       home.once("close", reset);
+      // ssh2 may report an unusable session before the TCP close arrives.
+      // Do not keep handing new PostgreSQL clients that cached connection.
+      jump.once("error", reset);
+      home.once("error", reset);
+      jump.once("end", reset);
+      home.once("end", reset);
       return { home, close: reset };
     } catch {
       jump.end();
@@ -79,10 +85,12 @@ export async function startDatabaseBridge() {
   const server = createServer(async socket => {
     socket.on("error", () => socket.destroy());
     try {
-      const { home } = await databaseConnection();
+      const connection = await databaseConnection();
+      const { home } = connection;
       if (socket.destroyed) return;
       home.exec("postgresql", (error, channel) => {
         if (error) {
+          connection.close();
           socket.destroy();
           return;
         }
