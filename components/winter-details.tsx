@@ -1,29 +1,29 @@
 export function WinterHat() {
   return <span className="winter-hat" aria-hidden="true">
-    <svg viewBox="0 0 120 76" fill="none" focusable="false">
+    <svg viewBox="0 0 100 78" fill="none" focusable="false">
       <defs>
-        <linearGradient id="skm-hat-fabric" x1="28" y1="22" x2="89" y2="65" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#f4424b"/><stop offset=".48" stopColor="#dc1028"/><stop offset="1" stopColor="#9b1024"/>
+        <linearGradient id="skm-hat-fabric" x1="20" y1="16" x2="76" y2="62" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#f54850"/><stop offset=".42" stopColor="#e30620"/><stop offset="1" stopColor="#94051a"/>
         </linearGradient>
-        <linearGradient id="skm-hat-fur" x1="54" y1="50" x2="54" y2="69" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#fff"/><stop offset=".58" stopColor="#f4f4f1"/><stop offset="1" stopColor="#cbd2d6"/>
+        <linearGradient id="skm-hat-fur" x1="36" y1="54" x2="37" y2="73" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ffffff"/><stop offset=".6" stopColor="#f3f5f7"/><stop offset="1" stopColor="#c7d1dc"/>
         </linearGradient>
       </defs>
       <g className="winter-hat-flex"><g className="winter-hat-cloth">
-        <path d="M14 61C12 43 23 25 43 23C64 20 77 30 88 37C95 42 100 39 104 42C110 47 108 56 101 57C91 57 86 47 79 44C86 52 88 57 89 63Z" fill="url(#skm-hat-fabric)" stroke="#a4182a" strokeWidth=".8"/>
-        <path d="M46 25C33 31 26 41 25 54L18 58C17 43 28 28 46 25Z" fill="#ff9a96" opacity=".2"/>
-        <path d="M64 29C74 36 79 48 78 59L89 63C87 54 84 48 79 44C88 48 91 56 101 57C89 51 84 36 64 29Z" fill="#830c21" opacity=".3"/>
-        <path d="M43 48C45 42 49 37 53 34M65 53C64 48 62 44 59 42" stroke="#a81129" strokeWidth="1.1" strokeLinecap="round" opacity=".45"/>
+        <path d="M13 60C12 43 22 20 40 14C57 9 65 22 70 30C74 36 81 30 85 34C90 40 88 47 82 49C73 52 65 39 61 36C57 43 63 55 69 61Z" fill="url(#skm-hat-fabric)" stroke="#9f0a20" strokeWidth="1"/>
+        <path d="M62 35C58 31 55 25 47 23C57 30 48 46 44 57L68 61C61 52 57 43 62 35Z" fill="#8c0018" opacity=".28"/>
+        <path d="M23 51C23 39 29 25 40 21C34 24 31 37 31 48" stroke="#f77a80" strokeWidth="1.7" strokeLinecap="round" opacity=".42"/>
+        <path d="M35 54C36 44 39 36 42 31M52 53C49 48 48 43 49 37" stroke="#a40019" strokeWidth="1.7" strokeLinecap="round" opacity=".55"/>
+        <path d="M71 32C74 37 79 40 83 39" stroke="#ff8089" strokeWidth="1.6" strokeLinecap="round" opacity=".55"/>
         <g className="winter-hat-tip"><g className="winter-hat-pom">
-          <path d="M103 39C105 37 108 38 109 40C112 40 114 43 113 45C116 48 114 51 112 52C112 56 109 57 106 56C103 58 100 56 99 54C95 53 95 50 97 48C95 45 97 42 100 42C100 40 101 39 103 39Z" fill="url(#skm-hat-fur)"/>
-          <path d="M101 47Q104 43 108 44M104 52L109 49" stroke="#cbd3d9" strokeWidth=".8" strokeLinecap="round" opacity=".7"/>
+          <path d="M84 40C86 37 89 39 90 40C94 39 95 43 94 45C98 47 95 50 94 51C95 55 91 56 89 55C87 58 83 56 82 54C78 54 78 50 79 48C77 45 80 42 82 43Z" fill="url(#skm-hat-fur)"/>
+          <path d="M83 47L87 45M88 51L91 48M84 52L86 50" stroke="#bac8d4" strokeWidth=".9" strokeLinecap="round"/>
         </g></g>
       </g></g>
-      <path d="M10 59Q57 49 105 60L105 69Q56 62 10 70Z" fill="#38121b" opacity=".2"/>
-      <g className="winter-hat-band">
-        <path d="M12 55C25 50 42 49 56 50C75 50 92 52 104 57Q109 58 108 63Q110 67 105 68Q97 65 93 66Q79 63 72 64Q58 62 50 64Q34 63 27 66Q17 65 10 69Q6 68 7 63Q5 58 12 55Z" fill="url(#skm-hat-fur)" stroke="#d7dce0" strokeWidth=".6"/>
-        <path d="M15 57Q55 48 101 59" stroke="#fff" strokeWidth="2.1" strokeLinecap="round"/>
-        <path d="M19 62L22 59M39 59L41 56M64 59L65 56M88 61L90 59" stroke="#cbd2d6" strokeWidth=".75" strokeLinecap="round" opacity=".65"/>
+      <g className="winter-hat-band"><path d="M10 58C25 51 54 51 72 59L76 68C57 64 25 64 9 70Z" fill="#57101a" opacity=".25"/>
+      <path d="M10 56Q12 53 16 55Q19 51 23 54Q26 51 30 53Q33 50 38 53Q42 50 46 53Q51 51 55 54Q60 52 63 55Q69 53 72 57Q77 57 77 62L77 69Q74 73 70 69Q65 71 62 68Q57 70 53 67Q48 69 44 66Q39 68 35 66Q29 68 25 67Q20 70 17 68Q12 72 8 68L8 61Q7 57 10 56Z" fill="url(#skm-hat-fur)" stroke="#d7dee5" strokeWidth=".6"/>
+      <path d="M14 59Q39 53 69 60" stroke="white" strokeWidth="2.3" strokeLinecap="round"/>
+      <path d="M15 64Q17 61 19 63M30 59Q32 61 34 60M47 61Q48 63 51 62M64 64Q67 65 69 63" stroke="#cbd5de" strokeWidth=".7" strokeLinecap="round" opacity=".75"/>
       </g>
     </svg>
   </span>;

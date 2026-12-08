@@ -135,3 +135,11 @@ test('snow caps do not float over a still-transparent reveal surface',t=>{
   const f=fixture(t,{opacity:0});f.time(1000);f.controller.refresh(1000,0);
   assert.equal(f.controller.land(100,111,115,1,1000),false);f.draw();assert.equal(f.contours.length,0);
 });
+
+
+test('snow remains visibly populated at default intensity on mobile and desktop',()=>{
+ const mobile=physics.snowProfile(390,844,3,40,true),desktop=physics.snowProfile(1440,900,2,40,false);
+ assert(mobile.count>=16 && mobile.count<=40);assert(desktop.count>=35 && desktop.count<=100);
+ assert(mobile.radius[0]>=.8);assert(mobile.alpha[0]>=.45);
+ assert(mobile.pixelRatio<=1.25);assert(mobile.pixelRatio**2*390*844<=900000);
+});

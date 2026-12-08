@@ -26,18 +26,75 @@ function random(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-/** One cached soft sprite: no hard rings or flashing crystal arms on phones. */
-function makeFlakeSprite() {
+/**
+ * Pre-rendered crystal: six arms with small branches and a hexagonal core.
+ * Sprites keep the per-frame work to one drawImage per flake instead of dozens
+ * of path operations, which matters on a long public page.
+ */
+function makeFlakeSprite(variant: number) {
   const canvas = document.createElement("canvas");
-  canvas.width = SPRITE_SIZE; canvas.height = SPRITE_SIZE;
+  canvas.width = SPRITE_SIZE;
+  canvas.height = SPRITE_SIZE;
   const context = canvas.getContext("2d");
   if (!context) return canvas;
-  const light = context.createRadialGradient(48, 48, 0, 48, 48, 34);
-  light.addColorStop(0, "rgba(246,250,255,.95)");
-  light.addColorStop(.28, "rgba(246,250,255,.8)");
-  light.addColorStop(.6, "rgba(246,250,255,.25)");
-  light.addColorStop(1, "rgba(246,250,255,0)");
-  context.fillStyle = light; context.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+
+  if (variant === 2) {
+    for (const [radius, alpha] of [[32, 0.08], [21, 0.2], [11, 0.85]]) {
+      context.beginPath(); context.arc(48, 48, radius, 0, Math.PI * 2);
+      context.fillStyle = `rgba(246,250,255,${alpha})`; context.fill();
+    }
+    return canvas;
+  }
+  const center = SPRITE_SIZE / 2;
+  const arm = SPRITE_SIZE * 0.36;
+  context.translate(center, center);
+  context.strokeStyle = "rgba(255,255,255,0.92)";
+  context.fillStyle = "rgba(255,255,255,0.92)";
+  context.lineWidth = 3.2;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.shadowColor = "rgba(255,255,255,0.55)";
+  context.shadowBlur = 1.5;
+
+  const branches = variant === 0 ? [0.44, 0.64, 0.8] : variant === 1 ? [0.52, 0.73] : [0.4, 0.6, 0.79];
+  for (let index = 0; index < 6; index += 1) {
+    context.save();
+    context.rotate(index * (Math.PI / 3));
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(0, -arm);
+    context.stroke();
+
+    for (const position of branches) {
+      const y = -arm * position;
+      const length = arm * (1 - position) * (variant === 2 ? 0.42 : 0.56);
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(length * 0.58, y - length * 0.82);
+      context.moveTo(0, y);
+      context.lineTo(-length * 0.58, y - length * 0.82);
+      context.stroke();
+    }
+
+    if (variant !== 1) {
+      context.beginPath();
+      context.arc(0, -arm, 2.6, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  context.beginPath();
+  for (let index = 0; index < 6; index += 1) {
+    const angle = index * (Math.PI / 3);
+    const x = Math.cos(angle) * 5.2;
+    const y = Math.sin(angle) * 5.2;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fill();
+
   return canvas;
 }
 
@@ -56,7 +113,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
     const context = canvas.getContext("2d");
     if (!context) return;
 
-    const sprite = makeFlakeSprite();
+    const sprites = [makeFlakeSprite(0), makeFlakeSprite(1), makeFlakeSprite(2)];
     const surfaces = createSnowSurfaces(publicDecor, reducedMotion);
     let width = 0;
     let height = 0;
@@ -64,6 +121,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
     let resizeFrame = 0;
     let pixelRatio = 0;
     let previous = 0;
+    let nextPaint = 0;
     let flakes: Flake[] = [];
     let profile = snowProfile(1, 1, 1, level, false);
     let scrolledAt = -1000;
@@ -82,7 +140,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       alpha: random(profile.alpha[0], profile.alpha[1]),
       rotation: random(0, Math.PI * 2),
       spin: random(-0.36, 0.36),
-      sprite: 0,
+      sprite: Math.random() < 0.72 ? 2 : Math.floor(random(0, 2)),
     });
 
     const resize = () => {
@@ -130,11 +188,11 @@ export function Snowfall({ intensity }: { intensity: number }) {
       surfaces.refresh(now, delta);
       sceneAge += delta;
       const scrolling = profile.mobile && now - scrolledAt < 180;
-      scrollOpacity += ((scrolling ? 0.25 : 1) - scrollOpacity) * (1 - Math.exp(-8 * delta));
+      scrollOpacity += ((scrolling ? 0.8 : 1) - scrollOpacity) * (1 - Math.exp(-8 * delta));
       const fieldOpacity = reducedMotion ? 1 : Math.min(1, sceneAge / 1.2) * scrollOpacity;
       for (const flake of flakes) {
         if (delta > 0) {
-          const previousY = advanceSnowflake(flake, delta * (profile.mobile ? 0.5 + scrollOpacity * 0.5 : 1), now, surfaces.wind(flake.x, flake.y, now));
+          const previousY = advanceSnowflake(flake, delta, now, surfaces.wind(flake.x, flake.y, now));
           if (surfaces.land(flake.x, previousY, flake.y, flake.radius, now)) {
             Object.assign(flake, makeFlake(false));
             continue;
@@ -146,12 +204,12 @@ export function Snowfall({ intensity }: { intensity: number }) {
           if (flake.x < -flake.radius) flake.x = width + flake.radius;
           if (flake.x > width + flake.radius) flake.x = -flake.radius;
         }
-        const size = flake.radius * 5;
+        const size = flake.radius * (flake.sprite === 2 ? 5 : 6);
         context.save();
         context.translate(flake.x, flake.y);
         context.rotate(flake.rotation);
         context.globalAlpha = flake.alpha * fieldOpacity * Math.min(1, Math.max(0, flake.y / 30), Math.max(0, (height - flake.y) / 45));
-        context.drawImage(sprite, -size / 2, -size / 2, size, size);
+        context.drawImage(sprites[flake.sprite], -size / 2, -size / 2, size, size);
         context.restore();
       }
       surfaces.drawPowder(context, delta, now);
@@ -161,13 +219,16 @@ export function Snowfall({ intensity }: { intensity: number }) {
     const tick = (now: number) => {
       // Falling crystals do not need a full high-DPI canvas repaint at the
       // display's 60–144Hz refresh rate. Other UI animations remain independent.
-      if (previous !== 0 && now - previous + 0.1 < profile.frameInterval) {
+      if (previous !== 0 && now + 0.1 < nextPaint) {
         frame = window.requestAnimationFrame(tick);
         return;
       }
       if (previous === 0) previous = now;
       const delta = Math.min((now - previous) / 1000, 0.05);
       previous = now;
+      // Preserve the paint cadence instead of rounding 24fps down to 20 on 60Hz.
+      const late = nextPaint > 0 ? Math.max(0, now - nextPaint) % profile.frameInterval : 0;
+      nextPaint = now + profile.frameInterval - late;
       draw(now, delta);
       frame = window.requestAnimationFrame(tick);
     };
@@ -183,6 +244,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       resize();
       if (!reducedMotion && frame === 0) {
         previous = 0;
+        nextPaint = 0;
         frame = window.requestAnimationFrame(tick);
       }
     };

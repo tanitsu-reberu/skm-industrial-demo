@@ -99,12 +99,12 @@ test('typewriter uses the same character cadence for short and long headings',()
 
 
 test('touch/DPR3 and narrow desktop use the calm mobile budget at 24fps',()=>{
-  for(const coarse of [true,false]) {
+  for(const coarse of [true,false]) for(const hz of [60,120,144]) {
     const s=snow({width:390,height:844,dpr:3,coarse});
     assert(s.canvas.width*s.canvas.height<=900_000);
     assert(s.canvas.width<=390*1.25);
-    for(let i=0;i<120;i++)s.tick(100+i*1000/120);
-    assert(s.paints()<=26);assert(s.paints()>=20);
+    for(let i=0;i<hz;i++)s.tick(100+i*1000/hz);
+    assert(s.paints()<=26);assert(s.paints()>=23);
     s.listeners.scroll();s.tick(1100);
     s.cleanup();assert.deepEqual(Object.keys(s.listeners),[]);
   }

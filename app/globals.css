@@ -335,25 +335,25 @@ textarea {
 /* The brand has a reserved winter silhouette, not a floating corner badge.
    Canvas snow uses actual surface coordinates; there are no pre-filled CSS caps. */
  .winter-hat { display: none; pointer-events: none; user-select: none; }
-.winter-header > .section-shell { height: 80px; }
-.winter-header .winter-brand { height: 64px; align-items: flex-end; transform: translateY(-2px); }
+.winter-header > .section-shell { height: 84px; }
+.winter-header .winter-brand { height: 68px; align-items: flex-end; transform: translateY(-2px); }
 html[data-snow-decor="on"] .winter-hat {
-  display: block; position: absolute; width: 70px; height: 44.33px;
-  top: -5px; left: -13px; z-index: 2;
+  display: block; position: absolute; width: 60px; height: 46.8px;
+  top: -7px; left: -3px; z-index: 2;
   transform-origin: 50% 80%; transform: rotate(-4deg);
 }
 .winter-hat svg { width: 100%; height: 100%; overflow: visible; }
 /* The cuff stays seated on the emblem; wind bends fabric above it only. */
-.winter-hat-flex { transform-origin: 56px 58px; transform: rotate(var(--hat-wind, 0deg)); transition: transform 160ms ease-out; }
-.winter-hat-cloth { transform-origin: 56px 58px; animation: winter-cloth-rest 8s ease-in-out infinite; }
-.winter-hat-tip { transform-origin: 93px 41px; transform: rotate(var(--hat-pom-wind, 0deg)); transition: transform 230ms ease-out; }
+.winter-hat-flex { transform-origin: 40px 58px; transform: rotate(var(--hat-wind, 0deg)); transition: transform 160ms ease-out; }
+.winter-hat-cloth { transform-origin: 40px 58px; animation: winter-cloth-rest 8s ease-in-out infinite; }
+.winter-hat-tip { transform-origin: 80px 38px; transform: rotate(var(--hat-pom-wind, 0deg)); transition: transform 230ms ease-out; }
 @keyframes winter-cloth-rest { 0%, 62%, 100% { transform: rotate(0deg); } 76% { transform: rotate(-1.6deg); } 89% { transform: rotate(.8deg); } }
-.winter-hat-pom { transform-origin: 93px 41px; animation: winter-pom-sway 5.2s ease-in-out infinite; }
+.winter-hat-pom { transform-origin: 80px 38px; animation: winter-pom-sway 5.2s ease-in-out infinite; }
 @keyframes winter-pom-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
 @media (min-width: 640px) {
-  .winter-header > .section-shell { height: 96px; }
-  .winter-header .winter-brand { height: 80px; transform: translateY(-4px); }
-  html[data-snow-decor="on"] .winter-hat { width: 84px; height: 53.2px; top: -4px; left: -14px; }
+  .winter-header > .section-shell { height: 100px; }
+  .winter-header .winter-brand { height: 84px; transform: translateY(-4px); }
+  html[data-snow-decor="on"] .winter-hat { width: 76px; height: 59.28px; top: -11px; left: -3px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .winter-brand:hover .winter-hat-cloth { animation: winter-hat-greet 640ms var(--ease-premium); }

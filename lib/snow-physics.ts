@@ -72,9 +72,9 @@ export function snowProfile(width: number, height: number, dpr: number, intensit
     mobile,
     pixelRatio: Math.min(Math.max(1, dpr), mobile ? 1.25 : 1.75, Math.sqrt((mobile ? 900_000 : 2_500_000) / area)),
     frameInterval: 1000 / (mobile ? 24 : 30),
-    count: Math.max(3, Math.round(Math.min(mobile ? 18 : 70, (mobile ? 12 : Math.max(16, area / 34000)) * level / 70))),
-    radius: mobile ? [0.45, 1.1] : [0.6, 1.7],
-    speed: mobile ? [13, 23] : [18, 30],
-    alpha: mobile ? [0.16, 0.32] : [0.25, 0.52],
+    count: Math.max(3, Math.round(Math.min(mobile ? 40 : 100, Math.max(mobile ? 20 : 28, area / 26000) * level / 50))),
+    radius: mobile ? [0.9, 1.8] : [0.8, 2.5],
+    speed: mobile ? [18, 28] : [18, 33],
+    alpha: mobile ? [0.48, 0.78] : [0.3, 0.7],
   };
 }
