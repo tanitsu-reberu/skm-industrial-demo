@@ -96,7 +96,7 @@ export default async function RootLayout({
         {miniShell ? children : <>
           {settings.snowEnabled ? <Snowfall intensity={settings.snowIntensity} /> : null}
           <div className="relative z-10 flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-            <Header />
+            <Header winterEnabled={settings.snowEnabled} />
             {children}
             <SiteFooter />
           </div>

@@ -71,7 +71,7 @@ function runtime({ reduced = false } = {}) {
   const schedule = (fn, delay, interval = false) => {
     const id = nextId++; tasks.set(id, { fn, at: now + delay, delay, interval }); return id;
   };
-  const window = { innerHeight: 800, location: { origin: 'https://fixture.invalid', pathname: '/services' }, matchMedia, addEventListener, removeEventListener,
+  const window = { performance: { now: () => now }, innerHeight: 800, location: { origin: 'https://fixture.invalid', pathname: '/services' }, matchMedia, addEventListener, removeEventListener,
     setTimeout: (fn, delay) => schedule(fn, delay), clearTimeout: id => tasks.delete(id),
     setInterval: (fn, delay) => schedule(fn, delay, true), clearInterval: id => tasks.delete(id),
     requestAnimationFrame: fn => schedule(fn, 16), cancelAnimationFrame: id => tasks.delete(id) };
@@ -111,7 +111,7 @@ function runtime({ reduced = false } = {}) {
       useEffect(() => subscribe(() => { dirty = true; }), [subscribe]);
       return getSnapshot();
     } };
-  const load = loader({ react: hooks, 'next/navigation': { usePathname: () => '/services' } },
+  const load = loader({ react: hooks, 'react-dom': { createPortal: children => children }, 'next/navigation': { usePathname: () => '/services' } },
     { window, document, Element, HTMLElement: Element, IntersectionObserver, URL });
   function flush() {
     let runs = 0;

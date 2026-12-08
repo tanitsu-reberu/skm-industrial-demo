@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "@/components/use-reduced-motion";
+import { createSnowSurfaces } from "@/components/snow-surfaces";
+import { advanceSnowflake } from "@/lib/snow-physics";
 
 type Flake = {
   x: number;
@@ -99,6 +101,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
   const reducedMotion = useReducedMotion();
   const level = Math.max(0, Math.min(100, Math.round(intensity)));
   const hidden = /^\/(?:telegram|maintenance)(?:\/|$)/.test(pathname);
+  const publicDecor = !/^\/(?:admin|login|telegram|maintenance)(?:\/|$)/.test(pathname);
 
   useEffect(() => {
     if (hidden || level <= 0) return;
@@ -108,6 +111,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
     if (!context) return;
 
     const sprites = [makeFlakeSprite(0), makeFlakeSprite(1), makeFlakeSprite(2)];
+    const surfaces = createSnowSurfaces(publicDecor, reducedMotion);
     let width = 0;
     let height = 0;
     let frame = 0;
@@ -152,7 +156,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.imageSmoothingEnabled = true;
       const density = Math.max(MIN_FLAKES, width * height / 26000);
-      const count = Math.max(3, Math.round(Math.min(MAX_FLAKES, density * (level / 50))));
+      const count = Math.max(3, Math.round(Math.min(mobile ? 48 : MAX_FLAKES, density * (level / 50))));
       // Preserve trajectories through real resizes/rotation as well.
       for (const flake of flakes) {
         flake.x *= width / Math.max(1, oldWidth);
@@ -173,11 +177,14 @@ export function Snowfall({ intensity }: { intensity: number }) {
 
     const draw = (now: number, delta: number) => {
       context.clearRect(0, 0, width, height);
+      surfaces.refresh(now, delta);
       for (const flake of flakes) {
         if (delta > 0) {
-          flake.y += flake.speed * delta;
-          flake.x += (flake.drift + Math.sin(now * 0.0007 + flake.phase) * flake.sway) * delta;
-          flake.rotation += flake.spin * delta;
+          const previousY = advanceSnowflake(flake, delta, now);
+          if (surfaces.land(flake.x, previousY, flake.y, flake.radius, now)) {
+            Object.assign(flake, makeFlake(false));
+            continue;
+          }
           if (flake.y - flake.radius > height) {
             flake.y = random(-36, -4);
             flake.x = random(0, width);
@@ -193,6 +200,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
         context.drawImage(sprites[flake.sprite], -size / 2, -size / 2, size, size);
         context.restore();
       }
+      surfaces.drawPowder(context, delta);
       context.globalAlpha = 1;
     };
 
@@ -235,8 +243,9 @@ export function Snowfall({ intensity }: { intensity: number }) {
       window.cancelAnimationFrame(resizeFrame);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onVisibility);
+      surfaces.destroy();
     };
-  }, [hidden, level, reducedMotion]);
+  }, [hidden, level, reducedMotion, publicDecor]);
 
   if (hidden || level <= 0) return null;
 
@@ -245,7 +254,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       ref={canvasRef}
       aria-hidden="true"
       data-snowfall=""
-      className="pointer-events-none fixed inset-0 z-[1] h-full w-full"
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full"
     />
   );
 }

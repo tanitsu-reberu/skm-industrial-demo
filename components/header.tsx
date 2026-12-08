@@ -4,12 +4,13 @@ import { HeaderNav } from "@/components/header-nav";
 import { MobileMenu } from "@/components/mobile-menu";
 import { RouteProgress } from "@/components/route-progress";
 import { Button } from "@/components/ui/button";
+import { WinterHat } from "@/components/winter-details";
 
-export function Header() {
+export function Header({ winterEnabled = false }: { winterEnabled?: boolean }) {
   return (
     <header className="tablet-solid-header sticky top-0 z-40 border-b border-border/80 bg-background/[0.82] backdrop-blur-xl has-[#mobile-navigation]:z-50">
       <div className="section-shell flex h-16 items-center gap-2 sm:h-[4.5rem] sm:gap-3">
-        <Link href="/" className="flex shrink-0 items-center" aria-label="На главную">
+        <Link href="/" className="winter-brand relative flex shrink-0 items-center" aria-label="На главную">
           <picture>
             <source srcSet="/logo.webp" type="image/webp" />
             <img
@@ -22,6 +23,7 @@ export function Header() {
               className="motion-gpu h-11 w-11 object-contain transition-[transform,opacity] duration-200 ease-premium hover:scale-[1.03] hover:opacity-90 active:scale-[0.97] sm:h-14 sm:w-14"
             />
           </picture>
+          {winterEnabled ? <WinterHat /> : null}
         </Link>
 
         <HeaderNav />

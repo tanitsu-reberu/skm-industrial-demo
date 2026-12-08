@@ -332,6 +332,77 @@ textarea {
   transition: transform 320ms var(--ease-premium);
 }
 
+/* Seasonal layers are inert, share the existing snow switch, and never replace
+   button sheen/ripples or card transforms. Caps live on their DOM surfaces, so
+   scrolling moves them naturally without canvas/viewport lag. */
+.snow-cap,
+.winter-hat {
+  display: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+html[data-snow-decor="on"] .snow-cap {
+  display: block;
+  position: absolute;
+  inset: -1px 0 auto;
+  z-index: 15;
+  height: 12px;
+  transform: scaleY(var(--snow-fill, 0.42));
+  transform-origin: center top;
+  transition: transform 340ms var(--ease-premium);
+  filter: drop-shadow(0 1px 1px rgb(8 19 29 / 0.25));
+}
+
+.snow-cap svg { display: block; width: 100%; height: 100%; }
+html[data-snow-decor="on"] [data-snow-surface="button"] > .snow-cap { height: 7px; }
+html[data-snow-decor="on"] [role="dialog"] .snow-cap,
+html[data-snow-decor="on"] :disabled > .snow-cap { display: none; }
+
+html[data-snow-decor="on"] .winter-hat {
+  display: block;
+  position: absolute;
+  width: 39px;
+  height: 30px;
+  top: -10px;
+  left: -5px;
+  z-index: 2;
+  transform: rotate(-9deg);
+  transform-origin: 28% 80%;
+  transition: transform 380ms var(--ease-premium);
+}
+.winter-hat svg { width: 100%; height: 100%; overflow: visible; }
+.winter-hat-crown { transform-origin: 25px 38px; animation: winter-hat-breathe 7s ease-in-out infinite; }
+.winter-hat-pom { transform-origin: 48px 23px; animation: winter-pom-drift 7s ease-in-out infinite; }
+@keyframes winter-hat-breathe {
+  0%, 62%, 100% { transform: rotate(0deg); }
+  72% { transform: rotate(-5deg); }
+  82% { transform: rotate(3deg); }
+  92% { transform: rotate(-1deg); }
+}
+@keyframes winter-pom-drift {
+  0%, 65%, 100% { transform: rotate(0deg); }
+  76% { transform: rotate(11deg); }
+  87% { transform: rotate(-6deg); }
+  95% { transform: rotate(2deg); }
+}
+@media (min-width: 640px) {
+  html[data-snow-decor="on"] .winter-hat { width: 48px; height: 36px; top: -9px; left: -5px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .winter-brand:hover .winter-hat { transform: translateY(-1px) rotate(-17deg); }
+  html[data-snow-decor="on"] [data-snow-surface="card"]:hover { border-color: rgb(210 225 240 / 0.35); }
+}
+.winter-brand:active .winter-hat { transform: translateY(2px) rotate(-4deg) scale(0.94); }
+html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .winter-hat *, .winter-hat, .snow-cap { animation: none !important; transition: none !important; }
+  .winter-brand:hover .winter-hat, .winter-brand:active .winter-hat { transform: rotate(-9deg); }
+}
+@media (forced-colors: active) {
+  .snow-cap, .winter-hat { visibility: hidden; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .smooth-button:hover {
     transform: translate3d(0, -1.5px, 0);

@@ -28,6 +28,8 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=fa
     addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
   const {Snowfall}=load('components/snowfall.tsx',{
     react:{useRef:()=>({current:canvas}),useEffect:fn=>effects.push(fn)},
+    '@/components/snow-surfaces':{createSnowSurfaces:()=>({refresh(){},land(){return false;},drawPowder(){},destroy(){}})},
+    '@/lib/snow-physics':load('lib/snow-physics.ts',{}, {Math}),
     'next/navigation':{usePathname:()=> '/'},'@/components/use-reduced-motion':{useReducedMotion:()=>reduced},
   },{window,document,Math});
   Snowfall({intensity:80});const cleanup=effects[0]();

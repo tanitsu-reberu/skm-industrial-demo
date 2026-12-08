@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Service } from "@/lib/services";
 import { formatMoney } from "@/lib/utils";
+import { SnowCap } from "@/components/winter-details";
 
 export function PopularServicesGrid({ services }: { services: Service[] }) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -23,9 +24,11 @@ export function PopularServicesGrid({ services }: { services: Service[] }) {
             href={`/services/${service.slug}`}
             prefetch={false}
             data-selected={isSelected ? "true" : "false"}
+            data-snow-surface="card"
             onClick={() => setSelectedSlug(service.slug)}
-            className="focus-ring smooth-card group flex h-full flex-col rounded-lg border border-border bg-card"
+            className="focus-ring smooth-card group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
           >
+            <SnowCap />
             <CardHeader className="flex-1">
               <Badge className="transition-colors duration-250 group-hover:border-primary/50">
                 {service.category}

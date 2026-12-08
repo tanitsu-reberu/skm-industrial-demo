@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { SnowCap } from "@/components/winter-details";
 import { ArrowRight, Search } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -126,10 +127,12 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
             return (
               <article
                 key={service.slug}
+                data-snow-surface="card"
                 data-selected={isSelected ? "true" : "false"}
                 style={{ animationDelay: `${Math.min(index, 5) * 65}ms` }}
-                className="smooth-card catalog-stagger-item group flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
+                className="smooth-card catalog-stagger-item group relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-card"
               >
+                <SnowCap />
                 <Link
                   href={`/services/${service.slug}`}
                   prefetch={false}
