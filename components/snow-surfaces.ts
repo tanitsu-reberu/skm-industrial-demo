@@ -5,7 +5,7 @@ type Roof = SnowRoof & {
   measuredScroll: number; fixed: boolean; eligibleAt: number; seen: boolean; dustMass: number;
 };
 type Flurry = { x: number; y: number; speed: number; radius: number; life: number };
-const SURFACES = '[data-snow-surface="card"], button, a.smooth-button, a.skm-nav-link, nav a, [role="tab"]';
+const SURFACES = '[data-snow-surface="card"], button, a.smooth-button, a.smooth-card, a.skm-nav-link, nav a, [role="tab"]';
 const MAX_TRACKED = 192, MAX_VISIBLE = 64, MAX_POWDER = 64, MAX_GUSTS = 8;
 
 /** A bounded scene on the existing canvas. It never mutates React's child DOM. */

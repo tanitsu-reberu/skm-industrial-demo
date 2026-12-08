@@ -35,7 +35,7 @@ test('deposition is local, starts at zero and saturates',()=>{
 test('only deliberate fast mouse movements produce bounded local gusts',()=>{
   assert.equal(makeGust({x:0,y:0},{x:2,y:0},20,1000),undefined);
   assert.equal(makeGust({x:0,y:0},{x:80,y:0},1000,1000),undefined);
-  assert.equal(makeGust({x:0,y:0},{x:800,y:0},8,1000),undefined);
+  const fast=makeGust({x:0,y:0},{x:800,y:0},8,1000);assert.ok(fast);assert.ok(fast.vx<=408);assert.ok(fast.radius<=135);
   const g=makeGust({x:0,y:0},{x:30,y:0},20,1000);
   assert.ok(g);assert.ok(windAt(15,0,[g],1000).x>0);
   assert.deepEqual(windAt(500,500,[g],1000),{x:0,y:0});

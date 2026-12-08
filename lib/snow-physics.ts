@@ -38,7 +38,7 @@ export function depositSnow(bins: number[], position: number, amount: number, ma
 export function makeGust(from: { x: number; y: number }, to: { x: number; y: number }, elapsedMs: number, now: number): Gust | undefined {
   if (elapsedMs < 8 || elapsedMs > 120 || !Number.isFinite(elapsedMs)) return;
   const dx = to.x - from.x, dy = to.y - from.y, speed = Math.hypot(dx, dy) * 1000 / elapsedMs;
-  if (speed < 260 || speed > 6500) return;
+  if (!Number.isFinite(speed) || speed < 260) return;
   const scale = Math.min(850, speed) / Math.max(1, Math.hypot(dx, dy));
   return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, vx: dx * scale * 0.48, vy: dy * scale * 0.32,
     radius: Math.min(135, 72 + speed * 0.045), born: now, duration: 720 };
