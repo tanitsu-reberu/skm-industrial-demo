@@ -334,37 +334,45 @@ textarea {
 
 /* The brand has a reserved winter silhouette, not a floating corner badge.
    Canvas snow uses actual surface coordinates; there are no pre-filled CSS caps. */
- .winter-hat { display: none; pointer-events: none; user-select: none; }
-.winter-header > .section-shell { height: 84px; }
-.winter-header .winter-brand { height: 68px; align-items: flex-end; transform: translateY(-2px); }
+.winter-hat { display: none; pointer-events: none; user-select: none; }
+.winter-header > .section-shell { height: 72px; }
+.winter-header .winter-brand { height: 56px; align-items: flex-end; }
 html[data-snow-decor="on"] .winter-hat {
-  display: block; position: absolute; width: 60px; height: 46.8px;
-  top: -5px; left: -3px; z-index: 2;
-  transform-origin: 50% 80%; transform: rotate(-4deg);
+  display: block; position: absolute; width: 51.3333px; height: 31.1667px;
+  top: -2.6667px; left: -3.6667px; z-index: 2;
 }
 .winter-hat svg { width: 100%; height: 100%; overflow: visible; }
-/* The cuff stays seated on the emblem; wind bends fabric above it only. */
-.winter-hat-flex { transform-origin: 40px 58px; transform: rotate(var(--hat-wind, 0deg)); transition: transform 160ms ease-out; }
-.winter-hat-cloth { transform-origin: 40px 58px; animation: winter-cloth-rest 8s ease-in-out infinite; }
-.winter-hat-tip { transform-origin: 80px 38px; transform: rotate(var(--hat-pom-wind, 0deg)); transition: transform 230ms ease-out; }
-@keyframes winter-cloth-rest { 0%, 62%, 100% { transform: rotate(0deg); } 76% { transform: rotate(-1.6deg); } 89% { transform: rotate(.8deg); } }
-.winter-hat-pom { transform-origin: 80px 38px; animation: winter-pom-sway 5.2s ease-in-out infinite; }
-@keyframes winter-pom-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+/* Artwork coordinates match the unchanged 192px source icon. Nested pivots
+   isolate hover, press, idle and wind; the cuff never joins these transforms. */
+.winter-hat-pivot, .winter-hat-flex, .winter-hat-tip { transform-origin: 0 0; }
+.winter-hat-flex { transform: rotate(var(--hat-wind, 0deg)); transition: transform 160ms ease-out; }
+.winter-hat-tip { transform: rotate(clamp(-14deg, calc(var(--hat-pom-wind, 0deg) * 1.8), 14deg)); transition: transform 230ms ease-out; }
+.winter-hat-idle { animation: winter-owner-idle 5s ease-in-out infinite; }
+.winter-hat-pom { animation: winter-owner-pom 5s ease-in-out infinite; animation-delay: -4.88s; }
+.winter-hat-shine { animation: winter-owner-shine 5s ease-in-out infinite; }
+@keyframes winter-owner-idle { 0%,80%,100% { transform:rotate(0); } 85% { transform:rotate(.9deg); } 92% { transform:rotate(-.9deg); } 97% { transform:rotate(.2deg); } }
+@keyframes winter-owner-pom { 0%,80%,100% { transform:rotate(0) scale(1); } 88% { transform:rotate(3deg) scale(1.07); } 95% { transform:rotate(-3deg) scale(1.02); } }
+@keyframes winter-owner-shine { 0%,80% { transform:translate(-40px,0); } 99% { transform:translate(230px,0); } 100% { transform:translate(-40px,0); } }
 @media (min-width: 640px) {
-  .winter-header > .section-shell { height: 100px; }
-  .winter-header .winter-brand { height: 84px; transform: translateY(-4px); }
-  html[data-snow-decor="on"] .winter-hat { width: 76px; height: 59.28px; top: -9px; left: -3px; }
+  .winter-header > .section-shell { height: 84px; }
+  .winter-header .winter-brand { height: 68px; }
+  html[data-snow-decor="on"] .winter-hat { width: 65.3333px; height: 39.6667px; top: -6.6667px; left: -4.6667px; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .winter-brand:hover .winter-hat-cloth { animation: winter-hat-greet 640ms var(--ease-premium); }
+  .winter-brand:hover .winter-hat-hover { animation: winter-owner-greet .6s 1; }
+  .winter-brand:hover .winter-hat-pom-hover { animation: winter-owner-pom-greet .6s linear .12s 1 both; }
 }
-.winter-brand:focus-visible .winter-hat-cloth { animation: winter-hat-greet 640ms var(--ease-premium); }
-@keyframes winter-hat-greet { 0%, 100% { transform: rotate(0deg); } 38% { transform: rotate(-3deg); } 70% { transform: rotate(1.5deg); } }
-.winter-brand:active .winter-hat-cloth { animation: winter-hat-press 280ms ease-out; }
-@keyframes winter-hat-press { 0%, 100% { transform: translateY(0) scaleY(1); } 42% { transform: translateY(1px) scaleY(.95); } }
+.winter-brand:focus-visible .winter-hat-hover { animation: winter-owner-greet .6s 1; }
+.winter-brand:focus-visible .winter-hat-pom-hover { animation: winter-owner-pom-greet .6s linear .12s 1 both; }
+@keyframes winter-owner-greet { 0% { transform:translateY(0) rotate(0) skewX(0); animation-timing-function:cubic-bezier(.34,1.56,.64,1); } 45% { transform:translateY(-1.5px) rotate(6deg) skewX(1.8deg); animation-timing-function:ease-in-out; } 100% { transform:translateY(0) rotate(0) skewX(0); } }
+@keyframes winter-owner-pom-greet { 0%,100% { transform:rotate(0); } 12.5% { transform:rotate(10deg); } 25% { transform:rotate(0); } 37.5% { transform:rotate(-4.5deg); } 50% { transform:rotate(0); } 62.5% { transform:rotate(1.8deg); } 75% { transform:rotate(0); } }
+.winter-brand:active .winter-hat-press { animation: winter-owner-press .25s ease-out 1; }
+@keyframes winter-owner-press { 0%,100% { transform:scale(1,1); } 40% { transform:scale(1.04,.9); } }
 html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .winter-hat *, .winter-hat { animation: none !important; transition: none !important; }
+  .winter-hat-shine { visibility: hidden; }
+  .winter-hat-flex, .winter-hat-tip { transform: none !important; }
 }
 @media (forced-colors: active) { .winter-hat { visibility: hidden; } }
 
