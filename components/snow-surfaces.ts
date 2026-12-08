@@ -160,7 +160,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       if (brand && brandBox) {
         const wind = windAt(brandBox.left + brandBox.width / 2, brandBox.top, gusts, now);
         const next = hatAngle + (wind.x / 34 - hatAngle) * (1 - Math.exp(-7 * dt));
-        if (Math.abs(next - hatAngle) > 0.015) { hatAngle = next; brand.style.setProperty('--hat-wind', `${hatAngle.toFixed(2)}deg`); }
+        if (Math.abs(next - hatAngle) > 0.015) { hatAngle = next; brand.style.setProperty('--hat-wind', `${hatAngle.toFixed(2)}deg`); brand.style.setProperty('--hat-pom-wind', `${(-hatAngle * 1.1).toFixed(2)}deg`); }
       }
     },
     land,
@@ -204,7 +204,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       document.removeEventListener('pointermove', onPointerMove); document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('visibilitychange', onVisibility);
       for (const event of ['animationstart', 'animationend', 'transitionrun', 'transitionend']) document.removeEventListener(event, onMotion, true);
-      brand?.style.removeProperty('--hat-wind');
+      brand?.style.removeProperty('--hat-wind'); brand?.style.removeProperty('--hat-pom-wind');
       if (previousDecor === undefined) delete root.dataset.snowDecor; else root.dataset.snowDecor = previousDecor;
       if (previousPaused === undefined) delete root.dataset.snowPaused; else root.dataset.snowPaused = previousPaused;
       records.clear(); roofs = []; landingRoofs = []; powder = []; gusts = []; flurries = [];
