@@ -2,7 +2,7 @@ import { advancePowder, depositSnow, makeGust, snowDelta, snowLanding, windAt, t
 
 type Roof = SnowRoof & {
   element: HTMLElement; bins: number[]; maximum: number; measuredTop: number;
-  measuredScroll: number; fixed: boolean; eligibleAt: number; seen: boolean;
+  measuredScroll: number; fixed: boolean; eligibleAt: number; seen: boolean; dustMass: number;
 };
 type Flurry = { x: number; y: number; speed: number; radius: number; life: number };
 const SURFACES = '[data-snow-surface="card"], button, a.smooth-button, a.skm-nav-link, nav a, [role="tab"]';
@@ -29,7 +29,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       for (const [el] of records) if (!current.has(el)) records.delete(el);
       for (const element of current) if (!records.has(element)) records.set(element, {
         element, bins: [], maximum: element.dataset.snowSurface === "card" ? 7 : 4,
-        left: 0, top: 0, width: 0, measuredTop: 0, measuredScroll: 0, fixed: !!element.closest('header, .fixed'), eligibleAt: now + 650, seen: false,
+        left: 0, top: 0, width: 0, measuredTop: 0, measuredScroll: 0, fixed: !!element.closest('header, .fixed'), eligibleAt: now + 650, seen: false, dustMass: 0,
       });
       brand = document.querySelector<HTMLElement>('.winter-brand'); rescan = false;
     }
@@ -42,6 +42,14 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       if (box.height > 0) bottomBoundary = Math.min(bottomBoundary, box.top);
     }
     roofs = [];
+    const visibility = new Map<Element, boolean>();
+    const visible = (el: Element | null): boolean => {
+      if (!el || el === document.body) return true;
+      if (visibility.has(el)) return visibility.get(el)!;
+      const style = getComputedStyle(el);
+      const result = style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) >= 0.95 && visible(el.parentElement);
+      visibility.set(el, result); return result;
+    };
     for (const { roof, box } of measured) {
       roof.left = box.left; roof.top = box.top + 1; roof.width = box.width;
       roof.measuredTop = roof.top; roof.measuredScroll = scrollY();
@@ -51,7 +59,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       else if (roof.bins.length !== bins) {
         const old = roof.bins; roof.bins = Array.from({ length: bins }, (_, i) => old[Math.round(i * (old.length - 1) / (bins - 1))]);
       }
-      if (box.width > 24 && box.height > 20 && box.top >= 0 && box.top < window.innerHeight + 160 && box.right > 0 && box.left < window.innerWidth && roofs.length < MAX_VISIBLE) {
+      if (visible(roof.element) && box.width > 24 && box.height > 20 && box.top >= 0 && box.top < window.innerHeight + 160 && box.right > 0 && box.left < window.innerWidth && roofs.length < MAX_VISIBLE) {
         if (!roof.seen) { roof.eligibleAt = now + 650; roof.seen = true; }
         roofs.push(roof);
       }
@@ -61,17 +69,31 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
   const onScroll = () => { dirty = true; scrolledAt = performance.now(); lastPointer = undefined; gusts = []; flurries = []; };
   const onResize = () => { dirty = true; rescan = true; };
   const onMutation = () => { dirty = true; rescan = true; };
-  const onMotion = () => { dirty = true; measuredAt = -1000; motionUntil = performance.now() + 700; };
+  const onMotion = (event: Event) => {
+    // The hat and colour feedback do not move landing surfaces. Avoid layout
+    // measurements on each wind-driven hat transition.
+    if (typeof Element !== 'undefined' && event.target instanceof Element && event.target.closest('.winter-hat')) return;
+    const property = (event as TransitionEvent).propertyName;
+    if (property && !['transform', 'opacity', 'height', 'width'].includes(property)) return;
+    dirty = true; measuredAt = -1000; motionUntil = performance.now() + 700;
+  };
   const onVisibility = () => {
     root.dataset.snowPaused = String(document.hidden);
     lastPointer = undefined; gusts = []; flurries = []; powder = [];
     if (!document.hidden) { dirty = true; measuredAt = -1000; }
   };
   const emit = (x: number, y: number, mass: number, vx: number, vy: number) => {
-    if (mass < 0.12 || powder.length >= MAX_POWDER) return;
+    if (mass < 0.12 || powder.length >= MAX_POWDER) return false;
     const duration = 0.65 + Math.random() * 0.4;
     powder.push({ x, y, vx: vx * 0.6 + (Math.random() - 0.5) * 12, vy: Math.min(5, vy * 0.25) - 12,
       life: duration, duration, radius: Math.min(2.1, 0.6 + mass * 0.5) });
+    return true;
+  };
+  const shed = (roof: Roof, x: number, y: number, mass: number, vx: number, vy: number) => {
+    if (mass <= 0) return;
+    // Small deposits must turn into visible dust too; keep a bounded emission bucket.
+    roof.dustMass = Math.min(2, roof.dustMass + mass);
+    if (emit(x, y, roof.dustMass, vx, vy)) roof.dustMass = 0;
   };
   const onPointerMove = (event: PointerEvent) => {
     if (reduced || event.pointerType !== 'mouse' || event.buttons || document.hidden) return;
@@ -94,7 +116,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       const x = roof.left + i * roof.width / (roof.bins.length - 1);
       const weight = Math.max(0, 1 - Math.abs(x - event.clientX) / 55);
       const removed = roof.bins[i] * weight * 0.18;
-      roof.bins[i] -= removed; emit(x, roof.top, removed, (x - event.clientX) * 0.8, 0);
+      roof.bins[i] -= removed; shed(roof, x, roof.top, removed, (x - event.clientX) * 0.8, 0);
     }
   };
   const observer = enabled && !reduced ? new MutationObserver(onMutation) : undefined;
@@ -125,7 +147,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         if (roof.bins[i] <= 0.01) continue;
         const x = roof.left + i * roof.width / (roof.bins.length - 1), wind = windAt(x, roof.top, gusts, now);
         const force = Math.hypot(wind.x, wind.y), removed = roof.bins[i] * Math.min(0.18, force * dt * 0.013);
-        roof.bins[i] = Math.max(0, roof.bins[i] - removed); emit(x, roof.top - roof.bins[i], removed, wind.x, wind.y);
+        roof.bins[i] = Math.max(0, roof.bins[i] - removed); shed(roof, x, roof.top - roof.bins[i], removed, wind.x, wind.y);
       }
       // Light visible flurries reach lower controls too, instead of silently filling them on a timer.
       if (now >= nextFlurryAt && landingRoofs.length && flurries.length < 16 && now - scrolledAt > 180) {

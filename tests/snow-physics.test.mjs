@@ -60,8 +60,8 @@ test('all Button variants retain native/Slot content with no injected child deco
   const anchor=renderToStaticMarkup(createElement(Button,{asChild:true},createElement('a',{href:'/services'},'Каталог')));
   assert.ok(anchor.startsWith('<a '));assert.ok(anchor.includes('href="/services"'));
 });
-function fixture(t,{reduced=false,width=600,top=114,headerBottom=0}={}){
-  let now=0,reads=0,disconnected=false;const values=new Map();
+function fixture(t,{reduced=false,width=600,top=114,headerBottom=0,opacity=1}={}){
+  let now=0,reads=0,disconnected=false,powderArcs=0;const values=new Map();
   const box={left:20,top,width,height:100,right:20+width};
   const roof={dataset:{snowSurface:'card'},closest:()=>null,matches:()=>false,getBoundingClientRect:()=>{reads++;return {...box};}};
   const brand={getBoundingClientRect:()=>({left:0,top:10,width:60,height:72}),style:{setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)}};
@@ -70,18 +70,18 @@ function fixture(t,{reduced=false,width=600,top=114,headerBottom=0}={}){
     querySelectorAll:selector=>selector==='nav.fixed'?[]:[roof],querySelector:selector=>selector==='.winter-brand'?brand:headerBottom?{getBoundingClientRect:()=>({bottom:headerBottom})}:null});
   const win=Object.assign(new Target(),{innerHeight:800,innerWidth:1000,scrollY:0});
   const saved=[];
-  for(const [key,value] of Object.entries({document:doc,window:win,performance:{now:()=>now},MutationObserver:class{observe(){}disconnect(){disconnected=true;}}})){
+  for(const [key,value] of Object.entries({document:doc,window:win,performance:{now:()=>now},getComputedStyle:()=>({display:'block',visibility:'visible',opacity:String(opacity)}),MutationObserver:class{observe(){}disconnect(){disconnected=true;}}})){
     saved.push([key,Object.getOwnPropertyDescriptor(globalThis,key)]);Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
   }
   const {createSnowSurfaces}=load('../components/snow-surfaces.ts',{'@/lib/snow-physics':physics});
   const controller=createSnowSurfaces(true,reduced);
   const contours=[];let current=[],isCap=false;
-  const ctx={beginPath(){current=[];isCap=false;},moveTo(){isCap=true;},quadraticCurveTo(x,y){current.push({x,y});},lineTo(){},closePath(){},arc(){isCap=false;},fill(){if(isCap)contours.push([...current]);}};
+  const ctx={beginPath(){current=[];isCap=false;},moveTo(){isCap=true;},quadraticCurveTo(x,y){current.push({x,y});},lineTo(){},closePath(){},arc(){isCap=false;if(this.fillStyle==='#edf3f8')powderArcs++;},fill(){if(isCap)contours.push([...current]);}};
   t.after(()=>{controller.destroy();assert.equal(values.size,0);assert.equal(doc.handlers.size,0);assert.equal(win.handlers.size,0);assert.deepEqual(doc.documentElement.dataset,{});
     if(!reduced)assert.ok(disconnected);
     for(const [key,descriptor] of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);
   });
-  return {controller,box,doc,win,contours,reads:()=>reads,time(value){now=value;},draw(dt=0,at=now){contours.length=0;controller.drawPowder(ctx,dt,at);},
+  return {controller,box,doc,win,contours,powderArcs:()=>powderArcs,reads:()=>reads,time(value){now=value;},draw(dt=0,at=now){contours.length=0;controller.drawPowder(ctx,dt,at);},
     move(x,y,at,type='mouse'){now=at;const ev=Object.assign(new Event('pointermove'),{clientX:x,clientY:y,pointerType:type,buttons:0});doc.dispatchEvent(ev);}};
 }
 test('fresh and offscreen surfaces stay empty until a visible flake lands',t=>{
@@ -117,4 +117,21 @@ test('motion events and a bounded fallback keep collision geometry current',t=>{
 test('a card behind the sticky header cannot paint snow on top of navigation',t=>{
   const f=fixture(t,{top:50,headerBottom:96});f.time(1000);f.controller.refresh(1000,0);
   assert.equal(f.controller.land(100,47,52,1,1000),false);f.draw();assert.equal(f.contours.length,0);
+});
+
+test('a small fresh deposit sheds actual powder under a mouse gust',t=>{
+  const f=fixture(t);f.time(1000);f.controller.refresh(1000,0);
+  assert.equal(f.controller.land(100,111,115,1,1000),true);
+  f.move(70,114,1100);f.move(105,114,1120);
+  for(let n=0;n<14;n++){const at=1120+n*40;f.time(at);f.controller.refresh(at,0.04);f.draw(0.04,at);}
+  assert.ok(f.powderArcs()>0,'wind must emit removed snow, including a subpixel deposit');
+});
+test('ordinary button lift, sheen and arrow hover remain present',()=>{
+  const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+  for(const selector of ['.smooth-button:hover {','.smooth-button-primary:hover::before {','.smooth-button:hover .btn-arrow {'])assert.ok(css.includes(selector),selector);
+});
+
+test('snow caps do not float over a still-transparent reveal surface',t=>{
+  const f=fixture(t,{opacity:0});f.time(1000);f.controller.refresh(1000,0);
+  assert.equal(f.controller.land(100,111,115,1,1000),false);f.draw();assert.equal(f.contours.length,0);
 });

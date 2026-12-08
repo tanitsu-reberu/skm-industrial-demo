@@ -348,9 +348,9 @@ html[data-snow-decor="on"] .winter-hat {
 .winter-hat-pom { transform-origin: 80px 38px; animation: winter-pom-sway 5.2s ease-in-out infinite; }
 @keyframes winter-pom-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg); } }
 @media (min-width: 640px) {
-  .winter-header > .section-shell { height: 96px; }
-  .winter-header .winter-brand { height: 80px; }
-  html[data-snow-decor="on"] .winter-hat { width: 70px; height: 55px; top: -12px; left: -6px; }
+  .winter-header > .section-shell { height: 100px; }
+  .winter-header .winter-brand { height: 84px; }
+  html[data-snow-decor="on"] .winter-hat { width: 70px; height: 55px; top: -6px; left: -6px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .winter-brand:hover .winter-hat-cloth { animation: winter-hat-greet 640ms var(--ease-premium); }
@@ -363,6 +363,22 @@ html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
 }
 @media (forced-colors: active) { .winter-hat { visibility: hidden; } }
 
+@media (hover: hover) and (pointer: fine) {
+  .smooth-button:hover {
+    transform: translate3d(0, -1.5px, 0);
+  }
+
+  .smooth-button-primary:hover::before {
+    opacity: 1;
+    transform: translate3d(120%, 0, 0);
+  }
+
+  .smooth-button:hover .btn-arrow {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+/* Category / status tab pill buttons */
 .smooth-tab {
   position: relative;
   transform: translate3d(0, 0, 0);
