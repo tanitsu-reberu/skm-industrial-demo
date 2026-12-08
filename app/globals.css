@@ -334,33 +334,34 @@ textarea {
 
 /* The brand has a reserved winter silhouette, not a floating corner badge.
    Canvas snow uses actual surface coordinates; there are no pre-filled CSS caps. */
-.winter-hat { display: none; pointer-events: none; user-select: none; }
-.winter-header > .section-shell { height: 88px; }
-.winter-header .winter-brand { height: 72px; align-items: flex-end; }
+ .winter-hat { display: none; pointer-events: none; user-select: none; }
+.winter-header > .section-shell { height: 80px; }
+.winter-header .winter-brand { height: 64px; align-items: flex-end; transform: translateY(-2px); }
 html[data-snow-decor="on"] .winter-hat {
-  display: block; position: absolute; width: 60px; height: 47px;
-  top: 0; left: -6px; z-index: 2;
-  transform-origin: 40% 80%; transform: rotate(calc(-7deg + var(--hat-wind, 0deg)));
-  transition: transform 160ms ease-out;
+  display: block; position: absolute; width: 70px; height: 44.33px;
+  top: -5px; left: -13px; z-index: 2;
+  transform-origin: 50% 80%; transform: rotate(-4deg);
 }
 .winter-hat svg { width: 100%; height: 100%; overflow: visible; }
-.winter-hat-cloth { transform-origin: 40px 58px; animation: winter-cloth-rest 8s ease-in-out infinite; }
-.winter-hat-tip { transform-origin: 80px 38px; transform: rotate(var(--hat-pom-wind, 0deg)); transition: transform 230ms ease-out; }
-@keyframes winter-cloth-rest { 0%, 62%, 100% { transform: rotate(0deg); } 76% { transform: rotate(-1.3deg); } 89% { transform: rotate(0.7deg); } }
-.winter-hat-pom { transform-origin: 80px 38px; animation: winter-pom-sway 5.2s ease-in-out infinite; }
-@keyframes winter-pom-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg); } }
+/* The cuff stays seated on the emblem; wind bends fabric above it only. */
+.winter-hat-flex { transform-origin: 56px 58px; transform: rotate(var(--hat-wind, 0deg)); transition: transform 160ms ease-out; }
+.winter-hat-cloth { transform-origin: 56px 58px; animation: winter-cloth-rest 8s ease-in-out infinite; }
+.winter-hat-tip { transform-origin: 93px 41px; transform: rotate(var(--hat-pom-wind, 0deg)); transition: transform 230ms ease-out; }
+@keyframes winter-cloth-rest { 0%, 62%, 100% { transform: rotate(0deg); } 76% { transform: rotate(-1.6deg); } 89% { transform: rotate(.8deg); } }
+.winter-hat-pom { transform-origin: 93px 41px; animation: winter-pom-sway 5.2s ease-in-out infinite; }
+@keyframes winter-pom-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
 @media (min-width: 640px) {
-  .winter-header > .section-shell { height: 100px; }
-  .winter-header .winter-brand { height: 84px; }
-  html[data-snow-decor="on"] .winter-hat { width: 72px; height: 56px; top: -3px; left: -7px; }
+  .winter-header > .section-shell { height: 96px; }
+  .winter-header .winter-brand { height: 80px; transform: translateY(-4px); }
+  html[data-snow-decor="on"] .winter-hat { width: 84px; height: 53.2px; top: -4px; left: -14px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .winter-brand:hover .winter-hat-cloth { animation: winter-hat-greet 640ms var(--ease-premium); }
 }
-@keyframes winter-hat-greet { 0%, 100% { transform: rotate(0deg); } 38% { transform: rotate(-5deg); } 70% { transform: rotate(2deg); } }
+.winter-brand:focus-visible .winter-hat-cloth { animation: winter-hat-greet 640ms var(--ease-premium); }
+@keyframes winter-hat-greet { 0%, 100% { transform: rotate(0deg); } 38% { transform: rotate(-3deg); } 70% { transform: rotate(1.5deg); } }
 .winter-brand:active .winter-hat-cloth { animation: winter-hat-press 280ms ease-out; }
-@keyframes winter-hat-press { 0%, 100% { transform: translateY(0); } 42% { transform: translateY(1.5px) rotate(1deg); } }
-.winter-brand:active .winter-hat { transform: translateY(1px) rotate(calc(-5deg + var(--hat-wind, 0deg))); }
+@keyframes winter-hat-press { 0%, 100% { transform: translateY(0) scaleY(1); } 42% { transform: translateY(1px) scaleY(.95); } }
 html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .winter-hat *, .winter-hat { animation: none !important; transition: none !important; }

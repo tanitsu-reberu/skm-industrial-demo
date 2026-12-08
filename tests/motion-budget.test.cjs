@@ -20,10 +20,10 @@ function load(file, mocks, globals) {
 function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=false,screenHeight=height}={}) {
   let paints=0, next=0, buffers=0, canvasWidth=0, canvasHeight=0;
   const effects=[], frames=new Map(), listeners={};
-  const ctx=new Proxy({clearRect(){paints++;}}, {get:(target,key)=>target[key] ?? (()=>{})});
+  const ctx=new Proxy({clearRect(){paints++;},createRadialGradient(){return {addColorStop(){}};}}, {get:(target,key)=>target[key] ?? (()=>{})});
   const canvas={get width(){return canvasWidth;},set width(value){canvasWidth=value;buffers++;},get height(){return canvasHeight;},set height(value){canvasHeight=value;buffers++;},style:{},getContext:()=>ctx};
   const document={hidden,createElement:()=>({getContext:()=>ctx}),addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
-  const window={innerWidth:width,innerHeight:height,devicePixelRatio:dpr,screen:{height:screenHeight},matchMedia:()=>({matches:coarse}),
+  const window={performance:{now:()=>100},innerWidth:width,innerHeight:height,devicePixelRatio:dpr,screen:{height:screenHeight},matchMedia:()=>({matches:coarse}),
     requestAnimationFrame:fn=>{frames.set(++next,fn);return next;},cancelAnimationFrame:id=>frames.delete(id),
     addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
   const {Snowfall}=load('components/snowfall.tsx',{
@@ -95,4 +95,17 @@ test('typewriter uses the same character cadence for short and long headings',()
   for(const fn of cleanups)fn?.();
   }
   assert.deepEqual(at320,[12,12]);
+});
+
+
+test('touch/DPR3 and narrow desktop use the calm mobile budget at 24fps',()=>{
+  for(const coarse of [true,false]) {
+    const s=snow({width:390,height:844,dpr:3,coarse});
+    assert(s.canvas.width*s.canvas.height<=900_000);
+    assert(s.canvas.width<=390*1.25);
+    for(let i=0;i<120;i++)s.tick(100+i*1000/120);
+    assert(s.paints()<=26);assert(s.paints()>=20);
+    s.listeners.scroll();s.tick(1100);
+    s.cleanup();assert.deepEqual(Object.keys(s.listeners),[]);
+  }
 });

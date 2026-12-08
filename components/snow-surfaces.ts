@@ -20,15 +20,18 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
   let nextGustAt = 0, nextFlurryAt = 0, flurryIndex = 0, hatAngle = 0;
   let brand: HTMLElement | null = null, brandBox: DOMRect | undefined;
   let topBoundary = 0, bottomBoundary = window.innerHeight;
+  const isMobile = () => window.innerWidth < 768 || window.matchMedia?.("(pointer: coarse)")?.matches === true;
+  let mobile = isMobile();
   const scrollY = () => window.scrollY || 0;
   const measure = (now: number) => {
+    mobile = isMobile();
     if (rescan) {
       const current = new Set(Array.from(document.querySelectorAll<HTMLElement>(SURFACES))
         .filter(el => !el.closest('[role="dialog"], [data-no-snow], [inert]') && !el.matches(':disabled, [aria-disabled="true"], .cursor-default'))
         .slice(0, MAX_TRACKED));
       for (const [el] of records) if (!current.has(el)) records.delete(el);
       for (const element of current) if (!records.has(element)) records.set(element, {
-        element, bins: [], maximum: element.dataset.snowSurface === "card" ? 7 : 4,
+        element, bins: [], maximum: element.dataset.snowSurface === "card" ? (mobile ? 2.5 : 5) : (mobile ? 1.5 : 2.5),
         left: 0, top: 0, width: 0, measuredTop: 0, measuredScroll: 0, fixed: !!element.closest('header, .fixed'), eligibleAt: now + 650, seen: false, dustMass: 0,
       });
       brand = document.querySelector<HTMLElement>('.winter-brand'); rescan = false;
@@ -51,6 +54,8 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       visibility.set(el, result); return result;
     };
     for (const { roof, box } of measured) {
+      roof.maximum = roof.element.dataset.snowSurface === "card" ? (mobile ? 2.5 : 5) : (mobile ? 1.5 : 2.5);
+      roof.bins = roof.bins.map(value => Math.min(value, roof.maximum));
       roof.left = box.left; roof.top = box.top + 1; roof.width = box.width;
       roof.measuredTop = roof.top; roof.measuredScroll = scrollY();
       const bins = Math.max(8, Math.min(64, Math.ceil(box.width / 8)));
@@ -83,10 +88,10 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
     if (!document.hidden) { dirty = true; measuredAt = -1000; }
   };
   const emit = (x: number, y: number, mass: number, vx: number, vy: number) => {
-    if (mass < 0.12 || powder.length >= MAX_POWDER) return false;
+    if (mass < 0.12 || powder.length >= (mobile ? 24 : MAX_POWDER)) return false;
     const duration = 0.65 + Math.random() * 0.4;
     powder.push({ x, y, vx: vx * 0.6 + (Math.random() - 0.5) * 12, vy: Math.min(5, vy * 0.25) - 12,
-      life: duration, duration, radius: Math.min(2.1, 0.6 + mass * 0.5) });
+      life: duration, duration, radius: Math.min(mobile ? 1.1 : 2.1, 0.6 + mass * 0.5) });
     return true;
   };
   const shed = (roof: Roof, x: number, y: number, mass: number, vx: number, vy: number) => {
@@ -150,12 +155,12 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         roof.bins[i] = Math.max(0, roof.bins[i] - removed); shed(roof, x, roof.top - roof.bins[i], removed, wind.x, wind.y);
       }
       // Light visible flurries reach lower controls too, instead of silently filling them on a timer.
-      if (now >= nextFlurryAt && landingRoofs.length && flurries.length < 16 && now - scrolledAt > 180) {
+      if (now >= nextFlurryAt && landingRoofs.length && flurries.length < (mobile ? 4 : 12) && now - scrolledAt > 180) {
         const roof = landingRoofs[flurryIndex++ % landingRoofs.length];
         if (roof.top > 8 && roof.top < window.innerHeight && now >= roof.eligibleAt) flurries.push({
-          x: roof.left + roof.width * (0.08 + Math.random() * 0.84), y: Math.max(1, roof.top - 36), speed: 24 + Math.random() * 9, radius: 1.15, life: 3,
+          x: roof.left + roof.width * (0.08 + Math.random() * 0.84), y: Math.max(1, roof.top - (mobile ? 16 : 28)), speed: mobile ? 14 : 24 + Math.random() * 9, radius: mobile ? 0.65 : 0.9, life: 3,
         });
-        nextFlurryAt = now + 280;
+        nextFlurryAt = now + (mobile ? 900 : 450);
       }
       if (brand && brandBox) {
         const wind = windAt(brandBox.left + brandBox.width / 2, brandBox.top, gusts, now);
@@ -188,12 +193,12 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         const previous = flake.y, wind = windAt(flake.x, flake.y, gusts, now);
         flake.x += wind.x * dt * 0.55; flake.y += flake.speed * dt; flake.life -= dt;
         if (land(flake.x, previous, flake.y, flake.radius, now)) flake.life = 0;
-        if (flake.life > 0) { context.globalAlpha = 0.6; context.fillStyle = '#f2f6fa'; context.beginPath(); context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2); context.fill(); }
+        if (flake.life > 0) { context.globalAlpha = (mobile ? 0.24 : 0.45) * Math.min(1, (3 - flake.life) / 0.35, flake.life / 0.35); context.fillStyle = '#f2f6fa'; context.beginPath(); context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2); context.fill(); }
       }
       flurries = flurries.filter(f => f.life > 0);
       for (const particle of powder) {
         advancePowder(particle, dt, windAt(particle.x, particle.y, gusts, now));
-        context.globalAlpha = Math.max(0, particle.life / particle.duration) * 0.75;
+        context.globalAlpha = Math.max(0, particle.life / particle.duration) * (mobile ? 0.35 : 0.75);
         context.fillStyle = '#edf3f8'; context.beginPath(); context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2); context.fill();
       }
       powder = powder.filter(p => p.life > 0); context.globalAlpha = 1;

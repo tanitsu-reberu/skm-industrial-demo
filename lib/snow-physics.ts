@@ -62,3 +62,19 @@ export function advancePowder(particle: Powder, seconds: number, wind: Wind = { 
   particle.x += particle.vx * dt; particle.y += particle.vy * dt;
   particle.life = Math.max(0, particle.life - dt);
 }
+
+/** A shared visual/raster budget, including narrow windows without touch. */
+export function snowProfile(width: number, height: number, dpr: number, intensity: number, coarse: boolean) {
+  const mobile = coarse || width < 768;
+  const level = Math.max(0, Math.min(100, intensity));
+  const area = Math.max(1, width * height);
+  return {
+    mobile,
+    pixelRatio: Math.min(Math.max(1, dpr), mobile ? 1.25 : 1.75, Math.sqrt((mobile ? 900_000 : 2_500_000) / area)),
+    frameInterval: 1000 / (mobile ? 24 : 30),
+    count: Math.max(3, Math.round(Math.min(mobile ? 18 : 70, (mobile ? 12 : Math.max(16, area / 34000)) * level / 70))),
+    radius: mobile ? [0.45, 1.1] : [0.6, 1.7],
+    speed: mobile ? [13, 23] : [18, 30],
+    alpha: mobile ? [0.16, 0.32] : [0.25, 0.52],
+  };
+}
