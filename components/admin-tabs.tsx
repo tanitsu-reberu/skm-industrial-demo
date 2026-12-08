@@ -81,7 +81,7 @@ export function AdminTabs({
               <Icon className="h-4 w-4" aria-hidden="true" />
               <span className="whitespace-nowrap">{tab.label}</span>
               {tab.count !== undefined ? (
-                <span className={selected ? "rounded bg-white/20 px-2 py-0.5 text-xs text-white" : "rounded bg-surface px-2 py-0.5 text-xs text-muted"}>
+                <span className={selected ? "rounded bg-black/20 px-2 py-0.5 text-xs text-white" : "rounded bg-surface px-2 py-0.5 text-xs text-muted"}>
                   {tab.count}
                 </span>
               ) : null}

@@ -118,7 +118,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
                 }
               >
                 {contactStatusLabels[status]}
-                <span className={active ? "rounded bg-white/20 px-2 py-0.5 text-xs text-white" : "rounded bg-card px-2 py-0.5 text-xs text-muted"}>
+                <span className={active ? "rounded bg-black/20 px-2 py-0.5 text-xs text-white" : "rounded bg-card px-2 py-0.5 text-xs text-muted"}>
                   {counts[status]}
                 </span>
               </button>

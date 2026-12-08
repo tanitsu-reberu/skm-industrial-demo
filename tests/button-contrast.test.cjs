@@ -145,3 +145,59 @@ test('only pending/config-disabled submit states are disabled; unchecked consent
     assert.equal(submitAttributes({ consentChecked, contactRequestsEnabled: false, pending: false }).disabled, true);
   }
 });
+
+// Execute maintained client JSX with hook state supplied at the React boundary;
+// no admin action, router transition or private data source is invoked.
+function adminBadgeFixture(file, state) {
+  const React = require('react');
+  const fixture = { exports: {} };
+  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const hooks = { ...React, useId: () => 'fixture', useRef: () => ({current: []}),
+    useState: initial => [state ?? initial, () => {}], useEffect() {}, useTransition: () => [false, () => {}] };
+  new Function('require', 'module', 'exports', compiled)(name => {
+    if (name === 'react') return hooks;
+    if (name === 'next/navigation') return {useRouter: () => ({})};
+    if (name === '@/lib/actions') return new Proxy({}, {get: () => () => assert.fail('Admin action must not run')});
+    if (name.startsWith('@/') || name === 'next/link') return new Proxy({}, {get: () => () => null});
+    return require(name);
+  }, fixture, fixture.exports);
+  const walk = tree => Array.isArray(tree) ? tree.flatMap(walk) : tree?.props ? [tree, ...walk(tree.props.children)] : [];
+  let tree;
+  if (file.endsWith('admin-tabs.tsx')) tree = fixture.exports.AdminTabs({requests: null, services: null, appearance: null, security: null, newCount: 3, serviceCount: 12});
+  else {
+    tree = fixture.exports.AdminDashboard({contactRequests: [], counts: {new: 3, in_progress: 2, processed: 1}, status: 'new', query: '', page: 1, pageSize: 20, total: 0});
+    tree = tree.type(tree.props); // real ContactRequestsPanel, no duplicated JSX
+  }
+  return walk(tree).filter(node => node.type === 'button' && node.props.className?.split(/\s+/).includes('bg-primary'))
+    .map(button => ({parent: button.props.className, badge: walk(button.props.children).find(node => node.type === 'span' && node.props.className?.includes('text-xs'))}));
+}
+
+test('actual selected admin tab and request-status count badges meet small-text contrast on brand red', async t => {
+  const fixtures = [
+    ...['requests', 'services'].flatMap(state => adminBadgeFixture('components/admin-tabs.tsx', state).map(item => ({...item, name: state}))),
+    ...adminBadgeFixture('components/admin-dashboard.tsx').map(item => ({...item, name: 'request status'})),
+  ];
+  assert.equal(fixtures.length, 3);
+  const config = load('tailwind.config.ts').default;
+  const css = fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8');
+  const compiled = await postcss([tailwind({...config, content: [{raw: fixtures.map(f => f.parent+' '+f.badge.props.className).join(' '), extension: 'html'}]})]).process(css, {from: undefined});
+  const styles = className => {
+    const selectors = new Set(className.split(/\s+/).map(token => '.'+token));
+    const result = {};
+    compiled.root.walkRules(rule => {
+      if (selectors.has(rule.selector.replace(/\\/g, ''))) for (const decl of rule.nodes) if (decl.type === 'decl') result[decl.prop] = decl.value;
+    });
+    return result;
+  };
+  for (const fixture of fixtures) {
+    assert(fixture.badge, fixture.name+' native counter span');
+    const parent=styles(fixture.parent),badge=styles(fixture.badge.props.className);
+    assert.equal(badge['font-size'], '0.75rem');
+    const background=over(color(badge['background-color'],badge),color(parent['background-color'],parent));
+    const ratio=contrast(color(badge.color,badge),background);
+    assert(ratio>=4.5,fixture.name+' actual badge contrast '+ratio);
+    t.diagnostic(JSON.stringify({name:fixture.name,fontSize:badge['font-size'],ratio}));
+  }
+});

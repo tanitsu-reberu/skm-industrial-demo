@@ -12,6 +12,15 @@ type TypewriterTextProps = {
   className?: string;
 };
 
+/** TEXT-01: Segment into user-perceived grapheme clusters without breaking surrogate pairs or combining marks. */
+export function segmentGraphemes(text: string): string[] {
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    const segmenter = new Intl.Segmenter("ru", { granularity: "grapheme" });
+    return Array.from(segmenter.segment(text), (part) => part.segment);
+  }
+  return Array.from(text);
+}
+
 export function TypewriterText({
   text,
   delayMs = 110,
@@ -19,18 +28,20 @@ export function TypewriterText({
   showCursor = true,
   className,
 }: TypewriterTextProps) {
+  const graphemes = segmentGraphemes(text);
+  const total = graphemes.length;
   const containerRef = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
   const [playKey, setPlayKey] = useState(0);
   const [active, setActive] = useState(!triggerOnView);
-  const [count, setCount] = useState(text.length);
+  const [count, setCount] = useState(total);
   const [done, setDone] = useState(true);
   const wasOutRef = useRef(true);
 
   useEffect(() => {
     if (reducedMotion) {
       setActive(true);
-      setCount(text.length);
+      setCount(total);
       setDone(true);
       return;
     }
@@ -70,11 +81,11 @@ export function TypewriterText({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [text, triggerOnView, reducedMotion]);
+  }, [text, total, triggerOnView, reducedMotion]);
 
   useEffect(() => {
     if (reducedMotion) {
-      setCount(text.length);
+      setCount(total);
       setDone(true);
       return;
     }
@@ -83,18 +94,15 @@ export function TypewriterText({
     setCount(0);
     setDone(false);
 
-    // One cadence across public pages, dialogs and admin tabs. Long titles
-    // take longer instead of accelerating to meet a duration cap.
+    // One cadence across public pages, dialogs and admin tabs: 26 ms per grapheme.
     const stepMs = 26;
     let intervalId: number | null = null;
     const startTimer = window.setTimeout(() => {
       const startedAt = window.performance.now();
       intervalId = window.setInterval(() => {
-        // Keep typing speed, but batch characters into at most ~30 React
-        // updates/second instead of updating every 9ms on long headings.
-        const current = Math.min(text.length, Math.floor((window.performance.now() - startedAt) / stepMs));
+        const current = Math.min(total, Math.floor((window.performance.now() - startedAt) / stepMs));
         setCount(current);
-        if (current >= text.length) {
+        if (current >= total) {
           if (intervalId) window.clearInterval(intervalId);
           setDone(true);
         }
@@ -105,7 +113,9 @@ export function TypewriterText({
       window.clearTimeout(startTimer);
       if (intervalId) window.clearInterval(intervalId);
     };
-  }, [active, playKey, text, delayMs, reducedMotion]);
+  }, [active, playKey, text, total, delayMs, reducedMotion]);
+
+  const visibleText = count >= total ? text : graphemes.slice(0, count).join("");
 
   return (
     <span ref={containerRef} className={cn("inline-grid align-baseline", className)}>
@@ -114,7 +124,7 @@ export function TypewriterText({
         {text}
       </span>
       <span aria-hidden="true" className="skm-typewriter-live col-start-1 row-start-1">
-        {text.slice(0, count)}
+        {visibleText}
         {showCursor ? (
           <span className="relative inline-block w-0 align-baseline">
             <span

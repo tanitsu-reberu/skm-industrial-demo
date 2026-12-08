@@ -16,6 +16,7 @@ export function MobileBottomNav() {
 
   return (
     <nav
+      data-no-snow=""
       aria-label="Мобильная навигация"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >

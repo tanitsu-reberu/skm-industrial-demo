@@ -2,10 +2,11 @@ import Link from "next/link";
 import { privacyPolicyPath } from "@/lib/privacy-policy";
 import { siteConfig } from "@/lib/site-config";
 import { CookieSettingsLink } from "@/components/cookie-settings-link";
+import { WinterPreferences } from "@/components/winter-preferences";
 
-export function SiteFooter() {
+export function SiteFooter({ winterEnabled = false }: { winterEnabled?: boolean }) {
   return (
-    <footer className="mt-auto border-t border-border bg-surface/40">
+    <footer data-no-snow="" className="mt-auto border-t border-border bg-surface/40">
       <div className="section-shell flex flex-col gap-4 py-8 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1 text-sm text-muted">
           <p className="font-medium text-white">{siteConfig.companyName}</p>
@@ -29,6 +30,7 @@ export function SiteFooter() {
             Политика обработки персональных данных
           </Link>
           <CookieSettingsLink />
+          <WinterPreferences globalEnabled={winterEnabled} />
           <p className="text-muted">© {new Date().getFullYear()} {siteConfig.shortName}</p>
         </div>
       </div>

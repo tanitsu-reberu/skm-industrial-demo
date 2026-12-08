@@ -22,8 +22,8 @@ export async function AdminSecurity({ before, sessionBefore }: { before?: string
       </div>)}
     </div>
     {snapshot.sessionNext ? <Link className="text-sm underline" href={`/admin?sessionBefore=${snapshot.sessionNext}`}>Следующие сессии</Link> : null}
-    <h3 className="text-xl font-semibold text-white">Журнал событий ({snapshot.total})</h3>
-    <div className="overflow-x-auto rounded-md border border-border">
+    <h3 id="admin-security-events-heading" className="text-xl font-semibold text-white">Журнал событий ({snapshot.total})</h3>
+    <div role="region" aria-labelledby="admin-security-events-heading" tabIndex={0} className="focus-ring overflow-x-auto rounded-md border border-border">
       <table className="w-full text-left text-sm text-muted">
         <thead><tr><th className="p-3">Время</th><th className="p-3">Событие</th><th className="p-3">Результат</th><th className="p-3">Объект</th><th className="p-3">Устройство</th></tr></thead>
         <tbody>{snapshot.events.map(event => <tr key={event.id} className="border-t border-border">

@@ -26,10 +26,15 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=fa
   const window={performance:{now:()=>100},innerWidth:width,innerHeight:height,devicePixelRatio:dpr,screen:{height:screenHeight},matchMedia:()=>({matches:coarse}),
     requestAnimationFrame:fn=>{frames.set(++next,fn);return next;},cancelAnimationFrame:id=>frames.delete(id),
     addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
-  const {Snowfall}=load('components/snowfall.tsx',{
+  const winterConfig = load('lib/winter-config.ts', {}, { window, process: { env: {} }, URLSearchParams });
+  const winterBus = load('lib/winter-scene-bus.ts', { '@/lib/winter-config': winterConfig }, { window, Set });
+  const {SnowfallV2:Snowfall}=load('components/snowfall.tsx',{
     react:{useRef:()=>({current:canvas}),useEffect:fn=>effects.push(fn)},
+    '@/components/snowfall-v1':{},
     '@/components/snow-surfaces':{createSnowSurfaces:()=>({refresh(){},land(){return false;},wind(){return {x:0,y:0};},drawPowder(){},destroy(){}})},
-    '@/lib/snow-physics':load('lib/snow-physics.ts',{}, {Math}),
+    '@/lib/snow-physics':load('lib/snow-physics.ts',{}, {Math, Float32Array}),
+    '@/lib/winter-config':winterConfig,
+    '@/lib/winter-scene-bus':winterBus,
     'next/navigation':{usePathname:()=> '/'},'@/components/use-reduced-motion':{useReducedMotion:()=>reduced},
   },{window,document,Math});
   Snowfall({intensity:80});const cleanup=effects[0]();
@@ -108,4 +113,21 @@ test('touch/DPR3 and narrow desktop use the calm mobile budget at 24fps',()=>{
     s.listeners.scroll();s.tick(1100);
     s.cleanup();assert.deepEqual(Object.keys(s.listeners),[]);
   }
+});
+
+
+test('TEXT-01: TypewriterText segments grapheme clusters without splitting combining marks or emoji', () => {
+  const { segmentGraphemes } = load('components/typewriter-text.tsx', {
+    react: { useRef: () => ({ current: null }), useEffect: () => {}, useState: (v) => [v, () => {}] },
+    '@/lib/utils': { cn: () => '' },
+    '@/components/use-reduced-motion': { useReducedMotion: () => false },
+  }, { Intl, Array });
+  // NFD 'й' = 'и' + combining breve (2 code units, 1 grapheme) + ZWJ emoji + flag
+  const sample = 'СКМ и\u0306 👨‍🔧 🇷🇺';
+  const clusters = segmentGraphemes(sample);
+  assert.equal(clusters.join(''), sample);
+  assert.equal(clusters.length, 9);
+  assert.equal(clusters[4], 'и\u0306');
+  assert.equal(clusters[6], '👨‍🔧');
+  assert.equal(clusters[8], '🇷🇺');
 });

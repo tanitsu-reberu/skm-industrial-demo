@@ -47,11 +47,11 @@ export default function ContactsPage() {
           </h1>
           <p className="skm-stagger-block mt-4 text-base leading-8 text-muted" style={{ animationDelay: "140ms" }}>Монтаж, ремонт и обслуживание вентиляции и холодоснабжения в Москве и Московской области. Позвоните или напишите — обсудим оборудование, объём работ и выезд на объект.</p>
           <div className="skm-stagger-block mt-8 grid gap-4 sm:grid-cols-2" style={{ animationDelay: "210ms" }}>
-            <a href={siteConfig.phoneHref} className="focus-ring smooth-card group flex min-h-24 items-center gap-4 rounded-lg border border-border bg-card p-5">
+            <a href={siteConfig.phoneHref} data-snow-surface="card" className="focus-ring smooth-card group flex min-h-24 items-center gap-4 rounded-lg border border-border bg-card p-5">
               <Phone className="h-6 w-6 shrink-0 text-primary transition-transform duration-200 ease-premium group-hover:scale-110" aria-hidden="true" />
               <span><span className="block text-sm text-muted">Телефон</span><span className="mt-1 block text-lg font-semibold text-white">{siteConfig.phone}</span></span>
             </a>
-            <a href={siteConfig.emailHref} className="focus-ring smooth-card group flex min-h-24 min-w-0 items-center gap-4 rounded-lg border border-border bg-card p-5">
+            <a href={siteConfig.emailHref} data-snow-surface="card" className="focus-ring smooth-card group flex min-h-24 min-w-0 items-center gap-4 rounded-lg border border-border bg-card p-5">
               <Mail className="h-6 w-6 shrink-0 text-primary transition-transform duration-200 ease-premium group-hover:scale-110" aria-hidden="true" />
               <span className="min-w-0"><span className="block text-sm text-muted">Электронная почта</span><span className="mt-1 block break-all text-lg font-semibold text-white">{siteConfig.email}</span></span>
             </a>
@@ -60,7 +60,7 @@ export default function ContactsPage() {
           <div className="skm-stagger-block" style={{ animationDelay: "325ms" }}>
             <ContactDialog><Button className="mt-5">Связаться</Button></ContactDialog>
           </div>
-          <section className="skm-stagger-block mt-10 rounded-lg border border-border bg-card p-5 sm:p-7" style={{ animationDelay: "380ms" }} aria-labelledby="company-details">
+          <section data-no-snow="" className="skm-stagger-block mt-10 rounded-lg border border-border bg-card p-5 sm:p-7" style={{ animationDelay: "380ms" }} aria-labelledby="company-details">
             <h2 id="company-details" className="font-display text-2xl font-semibold text-white">
               <TypewriterText text="Реквизиты компании" delayMs={90} triggerOnView />
             </h2>

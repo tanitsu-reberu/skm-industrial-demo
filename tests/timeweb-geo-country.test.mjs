@@ -32,7 +32,7 @@ async function fixture(t, data, replacements = []) {
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, "scripts"));
   await mkdir(path.join(root, "data/geo"), { recursive: true });
-  await symlink(nodeModules, path.join(root, "node_modules"), "dir");
+  await symlink(nodeModules, path.join(root, "node_modules"), process.platform === "win32" ? "junction" : "dir");
   let code = await readFile(script, "utf8");
   for (const [from, to] of replacements) {
     assert.ok(code.includes(from), "fixture metadata pin must exist in the actual loader");

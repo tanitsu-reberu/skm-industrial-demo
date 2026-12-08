@@ -175,15 +175,23 @@ test('admin workspace exposes accessible tabs for every section', () => {
   assert.match(fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8'), /admin-tab-panel/);
 });
 
-test('snow layer is non-interactive, reduced-motion aware and bounded', () => {
+test('both snow implementations retain inert lifecycle and real profile budgets', () => {
+  const physics = loadModule('lib/snow-physics.ts');
+  for (const [file, profile] of [['components/snowfall-v1.tsx', physics.snowProfile], ['components/snowfall.tsx', physics.snowProfileV2]]) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const contract of [/pointer-events-none/, /aria-hidden="true"/, /useReducedMotion/, /requestAnimationFrame/, /devicePixelRatio/, /visibilitychange/, /telegram\|maintenance/]) assert.match(source, contract);
+    for (const [width, height, coarse, cap, raster] of [[390,844,true,40,900000],[1440,900,false,100,2500000]]) {
+      for (const intensity of [0,40,95,100]) {
+        const p = profile(width,height,3,intensity,coarse);
+        const count = p.count ?? p.bgCount + p.fgCount;
+        assert(Number.isFinite(count) && count >= 0 && count <= cap, `${file} count ${count}`);
+        assert(Math.floor(width*p.pixelRatio)*Math.floor(height*p.pixelRatio)<=raster);
+      }
+    }
+  }
+  // Rendering/resize/degradation enforcement is executed by winter-v2-regressions
+  // and motion-budget; this contract also guards the complete legacy fallback.
   const source = fs.readFileSync(path.join(root, 'components/snowfall.tsx'), 'utf8');
-  assert.match(source, /pointer-events-none/);
-  assert.match(source, /aria-hidden="true"/);
-  assert.match(source, /useReducedMotion/);
-  assert.match(source, /requestAnimationFrame/);
-  assert.match(source, /devicePixelRatio/);
-  assert.match(source, /visibilitychange/);
-  assert.match(source, /Math\.sin/);
-  assert.match(source, /MAX_FLAKES/);
-  assert.match(source, /telegram\|maintenance/);
+  assert.match(source, /getWinterFeatureFlags\(\)\.winterPhysicsV2/);
+  assert.match(source, /fgFlakes\.splice\(profile\.fgCount\)/);
 });

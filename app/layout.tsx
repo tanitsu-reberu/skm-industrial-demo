@@ -98,7 +98,7 @@ export default async function RootLayout({
           <div className="relative z-10 flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
             <Header winterEnabled={settings.snowEnabled} />
             {children}
-            <SiteFooter />
+            <SiteFooter winterEnabled={settings.snowEnabled} />
           </div>
           <MobileBottomNav />
           <ServiceWorkerRegistrar />

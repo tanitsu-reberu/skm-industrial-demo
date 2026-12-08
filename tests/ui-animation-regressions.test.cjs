@@ -300,3 +300,29 @@ test('compiled CSS preserves focus visibility, no-JS/reduced-motion fallback, ze
   });
   assert(layering, 'Header menu stacking context must cover bottom navigation z-40');
 });
+
+test('admin security event table exposes a named keyboard-focusable scroll region with compiled visible focus', async () => {
+  const load = loader({
+    '@/lib/admin-security': { getAdminSecuritySnapshot: async () => ({sessions: [], events: [{id:1,created_at:'2026-12-08T00:00:00Z',event:'fixture',outcome:'ok',target:null,agent:null}], total:1}),
+      revokeAdminSessionAction: () => assert.fail('Revoke action must not execute') },
+    '@/lib/utils': {formatDate: () => '08.12.2026'},
+    '@/components/typewriter-text': {TypewriterText: ({text}) => text},
+  });
+  const tree = await load('components/admin-security.tsx').AdminSecurity({});
+  const all=nodes(tree),region=all.find(node=>node.props.role==='region');
+  assert(region);assert.equal(region.type,'div');assert.equal(region.props.tabIndex,0);
+  assert(region.props.className.split(/\s+/).includes('overflow-x-auto'));
+  assert.equal(region.props.onKeyDown,undefined,'Native scrolling keys stay with the browser');
+  const heading=all.find(node=>node.props.id===region.props['aria-labelledby']);
+  assert.equal(heading?.type,'h3');assert(heading.props.children.includes('Журнал событий ('));
+  assert(nodes(region).some(node=>node.type==='table'));assert(nodes(region).some(node=>node.type==='th'));
+  const html=renderToStaticMarkup(tree);assert.match(html,/role="region"[^>]*tabindex="0"/);
+  const config=loader()('tailwind.config.ts').default;
+  const compiled=await postcss([tailwind({...config,content:[{raw:region.props.className,extension:'html'}]})])
+    .process(fs.readFileSync(path.join(root,'app/globals.css'),'utf8'),{from:undefined});
+  let visible=false;
+  compiled.root.walkRules('.focus-ring:focus-visible',rule=>{
+    if(rule.nodes.some(decl=>decl.prop==='box-shadow'&&decl.value.includes('--tw-ring-shadow')))visible=true;
+  });
+  assert(visible,'Maintained focus-ring produces a visible focus ring');
+});

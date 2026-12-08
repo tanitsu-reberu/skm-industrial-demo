@@ -34,6 +34,12 @@ function load(file) {
       if (suffix === undefined) throw Error('Unresolved alias ' + name);
       return load(base + suffix);
     }
+    if (name.startsWith('./') || name.startsWith('../')) {
+      const base = path.resolve(path.dirname(absolute), name);
+      const suffix = ['', '.ts', '.tsx', '.json', '.mjs', '.cjs', '.js'].find(ext => fs.existsSync(base + ext) && fs.statSync(base + ext).isFile());
+      if (suffix === undefined) throw Error('Unresolved relative module ' + name + ' from ' + absolute);
+      return load(base + suffix);
+    }
     return native(name);
   }
   vm.runInThisContext('(function(require,module,exports,__filename,__dirname){' + code + '\n})', { filename: absolute })(localRequire, fixtureModule, fixtureModule.exports, absolute, path.dirname(absolute));
