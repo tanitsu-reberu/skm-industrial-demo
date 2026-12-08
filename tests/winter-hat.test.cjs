@@ -26,3 +26,12 @@ test('cuff and contact shadow stay outside the animated fabric pivots',()=>{
   }stack.push(tag);
  }assert.equal(checked,2);
 });
+
+
+test('archived owner assets match the documented SHA256 values on every checkout',()=>{
+ const crypto=require('node:crypto'),readme=fs.readFileSync(path.join(root,'assets/winter/README.md'),'utf8');
+ for(const name of ['animated','static']){
+  const file='owner-hat-'+name+'.svg',digest=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/winter',file))).digest('hex');
+  assert(readme.includes(file+' SHA256: `'+digest+'`'));
+ }
+});
