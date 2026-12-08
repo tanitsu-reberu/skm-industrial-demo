@@ -215,7 +215,11 @@ def cycle(config, env, ssh, state, *, now, force=False, dry_run=False):
         restic(env, *retention_args(True))
         return
     state["repository_id"] = config["repository_id"]
-    if not force and now - state["last_success"] < INTERVAL:
+    weekly = now - state["last_full_check"] >= WEEK or now - state["last_restore"] >= WEEK
+    # A previous failure must be retried, even if an older snapshot is fresh.
+    # Otherwise an unsuccessful forced restore becomes a misleading "skipped"
+    # success on the next timer tick. Restore deadlines are independent too.
+    if not force and not weekly and state.get("outcome") != "failed" and now - state["last_success"] < INTERVAL:
         state.update(last_run=now, outcome="skipped", stale=False)
         save_status(state)
         return
@@ -229,7 +233,6 @@ def cycle(config, env, ssh, state, *, now, force=False, dry_run=False):
         summaries = [json.loads(line) for line in raw.splitlines() if line]
         ids = [entry.get("snapshot_id") for entry in summaries if entry.get("message_type") == "summary"]
         require(len(ids) == 1 and isinstance(ids[0], str), "missing_snapshot")
-        weekly = now - state["last_full_check"] >= WEEK or now - state["last_restore"] >= WEEK
         full = force or weekly or not state["last_restore"]
         if full:
             restic(env, "check", "--read-data", timeout=900)

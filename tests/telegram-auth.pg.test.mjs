@@ -38,6 +38,7 @@ async function webVerifier(f,rootQualified){
  const context=vm.createContext({Buffer,Date,URL,process:{env},
   skmPostgresPool:f.pool,skmDbReady:Promise.resolve()});
  const imports={'server-only':{}};
+ imports['./postgres-pool.mjs']=native('../lib/postgres-pool.mjs');
  async function load(relative){
   const source=await readFile(new URL(relative,import.meta.url),'utf8');
   const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;

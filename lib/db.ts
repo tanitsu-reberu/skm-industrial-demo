@@ -4,9 +4,9 @@ import { createClient, type Client, type InArgs, type Transaction } from "@libsq
 import fs from "node:fs";
 import path from "node:path";
 import { applyMigrations, setTransactionTimeouts } from "@/scripts/db-migrations.mjs";
-// pg does not ship declarations in this project; the small local interface below keeps its use typed.
-// @ts-expect-error pg has no bundled TypeScript declarations.
-import pg from "pg";
+// The small local interface below types the shared JavaScript pool factory.
+// @ts-expect-error Shared MJS module has no declaration file; its return type is narrowed below.
+import { createPostgresPool } from "./postgres-pool.mjs";
 import { configuredAdminEmail } from "@/lib/site-config";
 
 const isNextProductionBuild = process.env.NEXT_PHASE === "phase-production-build";
@@ -55,7 +55,7 @@ type PostgresQueryable = {
 };
 
 type PostgresClient = PostgresQueryable & {
-  release(): void;
+  release(destroy?: boolean): void;
 };
 
 type PostgresPool = PostgresQueryable & {
@@ -85,7 +85,7 @@ type PostgresPoolOptions = {
   };
 };
 
-const pgModule = pg as unknown as { Pool: new (options: PostgresPoolOptions) => PostgresPool };
+const makePostgresPool = createPostgresPool as (options: PostgresPoolOptions) => PostgresPool;
 
 function safeDecodeUriComponent(value: string) {
   try {
@@ -386,7 +386,7 @@ async function executeWith(executor: DbExecutor, sql: string, args: InArgs = [],
 
 function getPostgresPool() {
   if (!globalForDb.skmPostgresPool) {
-    globalForDb.skmPostgresPool = new pgModule.Pool(getPostgresPoolOptions());
+    globalForDb.skmPostgresPool = makePostgresPool(getPostgresPoolOptions());
   }
   return globalForDb.skmPostgresPool;
 }
@@ -509,6 +509,7 @@ export async function dbTransaction<T>(fn: (tx: DbTxExecutor) => Promise<T>): Pr
   await ensureDb();
   if (process.env.POSTGRES_URL) {
     const client = await getPostgresPool().connect();
+    let discard = false;
     const tx: PostgresExecutor = {
       kind: "postgres",
       query: (sql, args) => client.query(sql, args),
@@ -522,10 +523,11 @@ export async function dbTransaction<T>(fn: (tx: DbTxExecutor) => Promise<T>): Pr
       await client.query("COMMIT");
       return result;
     } catch (error) {
+      discard = true;
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;
     } finally {
-      client.release();
+      client.release(discard);
     }
   }
 
@@ -679,6 +681,7 @@ const postgresSchemaSql = [
 
 async function runPostgresMigrations() {
   const client = await getPostgresPool().connect();
+  let discard = false;
   const executor: PostgresExecutor = {
     kind: "postgres",
     query: (sql, args) => client.query(sql, args),
@@ -702,10 +705,11 @@ async function runPostgresMigrations() {
     await applyMigrations(client, { inTransaction: true, sourceUTCVerified: process.env.SKM_CONSENT_SOURCE_UTC_VERIFIED === "1" });
     await client.query("COMMIT");
   } catch (error) {
+    discard = true;
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 

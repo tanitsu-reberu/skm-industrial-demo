@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import imaplib
 import os
 import re
+import ssl
 import sys
 import time
 import uuid
@@ -85,6 +86,20 @@ def discover_folders(imap):
     return [('INBOX', False), (sent, True)]
 
 def sync_folder(connection, imap, folder, sent, budget_deadline):
+    claim = uuid.uuid4()
+    try:
+        return _sync_folder(connection, imap, folder, sent, budget_deadline, claim)
+    except Exception:
+        # A disconnected read must not retain this worker's two-minute lease.
+        # Only our claim can be released; no cursor is advanced on this path.
+        try:
+            with connection.transaction():
+                connection.execute('UPDATE mailbox_sync_state SET lease_until=NULL WHERE mailbox=%s AND folder=%s AND claim_id=%s', (MAILBOX, folder, claim))
+        except Exception:
+            pass  # The bounded lease remains the fallback if PostgreSQL is down.
+        raise
+
+def _sync_folder(connection, imap, folder, sent, budget_deadline, claim):
     require(time.monotonic() < budget_deadline, 'DEADLINE')
     code, _ = imap.select(folder, readonly=True)
     require(code == 'OK', 'EXAMINE_FAILED')
@@ -92,7 +107,6 @@ def sync_folder(connection, imap, folder, sent, budget_deadline):
     next_data = imap.response('UIDNEXT')[1]
     require(epoch_data and next_data, 'UID_METADATA')
     epoch, high = int(epoch_data[0]), int(next_data[0]) - 1
-    claim = uuid.uuid4()
     with connection.transaction():
         connection.execute("INSERT INTO mailbox_sync_state(mailbox,folder,uidvalidity,live_uid,backfill_high,coverage) VALUES(%s,%s,%s,%s,%s,%s::jsonb) ON CONFLICT DO NOTHING", (MAILBOX, folder, epoch, high, high, '[{"kind":"bounded_initial_backfill","days":30}]'))
         state = connection.execute("UPDATE mailbox_sync_state SET claim_id=%s,lease_until=clock_timestamp()+interval '2 minutes' WHERE mailbox=%s AND folder=%s AND (lease_until IS NULL OR lease_until<clock_timestamp()) RETURNING *", (claim, MAILBOX, folder)).fetchone()
@@ -221,8 +235,8 @@ def archive_confirmed(connection, imap, folder):
           SELECT 1 FROM mailbox_observations o WHERE o.mailbox=%s AND o.folder=%s AND o.message_id=j.message_id)""", (MAILBOX, folder))
     return len(jobs)
 
-def run(connection, imap):
-    deadline = time.monotonic() + 110
+def run(connection, imap, deadline=None):
+    deadline = deadline if deadline is not None else time.monotonic() + 110
     result = 0
     for folder, sent in discover_folders(imap):
         result += sync_folder(connection, imap, folder, sent, deadline)
@@ -233,16 +247,46 @@ def run(connection, imap):
 def main():
     if os.environ.get('SKM_TELEGRAM_MAIL_ENABLED') != 'true':
         return 0
-    with imaplib.IMAP4_SSL('imap.yandex.ru', 993, ssl_context=tls_context(), timeout=10) as imap:
-        imap.sock.settimeout(20)
-        imap.login(MAILBOX, credential('imap-password'))
-        with database('skm_site_imap') as connection:
-            run(connection, imap)
-    return 0
+    deadline = time.monotonic() + 90
+    for attempt in range(2):
+        try:
+            with imaplib.IMAP4_SSL('imap.yandex.ru', 993, ssl_context=tls_context(), timeout=10) as imap:
+                imap.sock.settimeout(20)
+                imap.login(MAILBOX, credential('imap-password'))
+                with database('skm_site_imap') as connection:
+                    run(connection, imap, deadline)
+            return 0
+        except (OSError, imaplib.IMAP4.abort) as error:
+            if attempt or time.monotonic() + 30 >= deadline:
+                raise
+            # Read-only UID reconciliation is idempotent. Unknown APPEND is
+            # already tracked as uncertain and is never blindly repeated.
+            print('IMAP reconnecting: ' + failure_code(error), file=sys.stderr)
+            time.sleep(1)
+
+def failure_code(error):
+    # Operational diagnostics without exception messages, mailbox content,
+    # credentials or SQL parameters.
+    if isinstance(error, TimeoutError):
+        return 'NETWORK_TIMEOUT'
+    if isinstance(error, ssl.SSLError):
+        return 'TLS_ERROR'
+    if isinstance(error, imaplib.IMAP4.abort):
+        return 'IMAP_DISCONNECTED'
+    if isinstance(error, imaplib.IMAP4.error):
+        return 'IMAP_REJECTED'
+    if isinstance(error, SafeFailure) and re.fullmatch(r'[A-Z_]{1,48}', str(error)):
+        return str(error)
+    state = getattr(error, 'sqlstate', None)
+    if isinstance(state, str) and re.fullmatch(r'[A-Z0-9]{5}', state):
+        return 'DATABASE_' + state
+    if isinstance(error, OSError):
+        return 'NETWORK_OR_LOCAL_IO'
+    return 'INTERNAL_ERROR'
 
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except Exception:
-        print('IMAP worker unavailable.', file=sys.stderr)
+    except Exception as error:
+        print('IMAP worker unavailable: ' + failure_code(error), file=sys.stderr)
         sys.exit(1)

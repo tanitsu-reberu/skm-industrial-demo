@@ -243,6 +243,19 @@ class CycleTests(unittest.TestCase):
         self.cycle()
         self.assertTrue(self.verify.call_args.args[-1])
 
+    def test_failed_fresh_run_is_retried_and_not_reported_as_skipped(self):
+        self.state.update(last_success=1999990, last_restore=1999990,
+                          last_full_check=1999990, outcome="failed")
+        self.cycle()
+        self.assertIn("backup", [call[0] for call in self.calls])
+        self.assertEqual(self.state["outcome"], "success")
+
+    def test_overdue_restore_runs_even_when_snapshot_is_fresh(self):
+        self.state.update(last_success=1999990, last_restore=1,
+                          last_full_check=1999990, outcome="success")
+        self.cycle()
+        self.verify.assert_called_once_with({}, "b" * 64, ["ssh-synthetic"], True)
+
     def test_nonweekly_verifies_all_contents_without_pg_or_full_check(self):
         self.state.update(last_success=1900000, last_restore=1900000, last_full_check=1900000)
         self.cycle()

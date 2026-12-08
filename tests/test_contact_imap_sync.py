@@ -12,6 +12,41 @@ imap=importlib.util.module_from_spec(spec);spec.loader.exec_module(imap)
 from telegram_mail_common import parse_message,reply_bytes
 from test_contact_reply_mailer import job
 
+class DiagnosticTests(unittest.TestCase):
+    def test_disconnect_reconnects_once_with_the_same_time_budget(self):
+        class Remote:
+            sock=None
+            def __init__(self):self.sock=self
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+            def settimeout(self,*args):pass
+            def login(self,*args):pass
+        with patch.dict(imap.os.environ,{'SKM_TELEGRAM_MAIL_ENABLED':'true'}),patch.object(imap.imaplib,'IMAP4_SSL',side_effect=lambda *a,**k:Remote()) as connect,patch.object(imap,'credential',return_value='synthetic'),patch.object(imap,'database',return_value=nullcontext(Connection())),patch.object(imap,'run',side_effect=[imap.imaplib.IMAP4.abort('synthetic EOF'),0]) as run,patch.object(imap.time,'sleep'):
+            self.assertEqual(imap.main(),0)
+            self.assertEqual(connect.call_count,2)
+            self.assertEqual(run.call_args_list[0].args[2],run.call_args_list[1].args[2])
+
+    def test_failed_folder_releases_only_its_claim_without_advancing_cursor(self):
+        connection=Connection()
+        class Remote:
+            def select(self,*args,**kwargs):return 'OK',[]
+            def response(self,name):return name,[b'4' if name=='UIDVALIDITY' else b'3']
+            def uid(self,*args):raise imap.imaplib.IMAP4.abort('synthetic EOF')
+        with self.assertRaises(imap.imaplib.IMAP4.abort):
+            imap.sync_folder(connection,Remote(),'INBOX',False,time.monotonic()+10)
+        updates=[(sql,args) for sql,args in connection.calls if 'SET lease_until=NULL' in sql]
+        self.assertEqual(len(updates),1)
+        self.assertIn('claim_id=%s',updates[0][0])
+        self.assertFalse(any('SET live_uid=' in sql for sql,args in connection.calls))
+
+    def test_diagnostics_classify_without_logging_exception_contents(self):
+        self.assertEqual(imap.failure_code(TimeoutError('secret')), 'NETWORK_TIMEOUT')
+        self.assertEqual(imap.failure_code(imap.imaplib.IMAP4.abort('private response')), 'IMAP_DISCONNECTED')
+        self.assertEqual(imap.failure_code(imap.SafeFailure('FETCH_FAILED')), 'FETCH_FAILED')
+        self.assertEqual(imap.failure_code(imap.SafeFailure('password=secret')), 'INTERNAL_ERROR')
+        error=Exception('SQL with private values');error.sqlstate='08006'
+        self.assertEqual(imap.failure_code(error),'DATABASE_08006')
+
 class Result:
     def __init__(self,rows=()):self.rows=list(rows)
     def fetchall(self):return self.rows
