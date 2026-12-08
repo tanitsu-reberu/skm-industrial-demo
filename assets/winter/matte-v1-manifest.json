@@ -1,0 +1,51 @@
+{
+  "version": "matte-v1",
+  "derivedFrom": {
+    "owner-hat-animated.svg": "bfec0e965106b3ca8b4bc1a0f526089b511bf0dd38d21750752f8c1995fb692a",
+    "owner-hat-static.svg": "872213672bb17df959913d749bdaa37ccda3079b168b2d338e41d4d15c49968f"
+  },
+  "viewBox": "-16 -64 224 136",
+  "anchors": {
+    "clothPivot": [
+      98,
+      56
+    ],
+    "pompomPivot": [
+      184,
+      30
+    ],
+    "neckEnd": [
+      187,
+      32
+    ]
+  },
+  "tokens": {
+    "cap-lit": "#bd0a15",
+    "cap-base": "#a50712",
+    "cap-shade": "#64060d",
+    "cap-stitch": "#d22b32",
+    "fur-lit": "#f5f2ed",
+    "fur-base": "#e5e0d9",
+    "fur-shade": "#b9b2aa",
+    "fur-edge": "#a69e96"
+  },
+  "changes": [
+    "matte palette from --winter-* tokens",
+    "removed pink dome gradient and running shine",
+    "neutral fur edge and neutral contact shadow (no blue)",
+    "pompom pivot moved from (172,24) to neck joint (184,30)",
+    "added neck path overlapping cloth and pompom",
+    "idle 6s, hover/press/wind amplitudes per MOT-01"
+  ],
+  "files": {
+    "palette-review-44-56.png": "a3f549f0613f19b34c82393e209ab189eef88cb8576bcaccdd60c851fc103f43",
+    "skm-hat-matte-v1-44px@1x.png": "b293528921b45d7b7f2bed1b9a813a6e25ae879afdd7bc9f7bb0d1ae5adc7a52",
+    "skm-hat-matte-v1-44px@2x.png": "abef1e38314373cf7b5567b709fe16b4b17423bbb875452213075ea534a29cfd",
+    "skm-hat-matte-v1-44px@3x.png": "2f67462b5b142660aa7bfeac942affadde253a29a92e1354a764d802bc656b1a",
+    "skm-hat-matte-v1-56px@1x.png": "e03bc54bfd1ae27a79edd75f7bbe85c79d9d3c655ffd26e52b0ed284659437c6",
+    "skm-hat-matte-v1-56px@2x.png": "2112cc8e0235de13acabc32ce88386418945329f14c116a9fc3a56fd53306a27",
+    "skm-hat-matte-v1-56px@3x.png": "3d7a15296913b6dbad9caf51b21eed13a4f9f8bed36f382badf4fbe73234ea2f",
+    "skm-hat-matte-v1-animated.svg": "7b62327e70ba31fe792c459e50ae0ea78362d923241cd92b45ce5a938d24f8d4",
+    "skm-hat-matte-v1-static.svg": "673022db70e3cb64059756255e91320950efe56877b39d100e8cdf47b5629b03"
+  }
+}
