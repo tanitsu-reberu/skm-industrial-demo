@@ -1,25 +1,23 @@
 export type SnowMotion = {
   x: number; y: number; speed: number; drift: number; sway: number;
-  phase: number; rotation: number; spin: number;
+  phase: number; rotation: number; spin: number; windX?: number; windY?: number;
 };
 export type SnowRoof = { left: number; top: number; width: number };
 export type Powder = { x: number; y: number; vx: number; vy: number; life: number; duration: number; radius: number };
-
+export type Gust = { x: number; y: number; vx: number; vy: number; radius: number; born: number; duration: number };
+export type Wind = { x: number; y: number };
 export function snowDelta(seconds: number) {
   return Number.isFinite(seconds) ? Math.min(0.05, Math.max(0, seconds)) : 0;
 }
-
-// Positions are viewport pixels, velocities pixels/second. Scroll is never a
-// velocity input: changing browser chrome or scrolling cannot accelerate snow.
-export function advanceSnowflake(flake: SnowMotion, seconds: number, now: number) {
-  const delta = snowDelta(seconds);
-  const previousY = flake.y;
-  flake.y += flake.speed * delta;
-  flake.x += (flake.drift + Math.sin(now * 0.0007 + flake.phase) * flake.sway) * delta;
-  flake.rotation += flake.spin * delta;
+export function advanceSnowflake(flake: SnowMotion, seconds: number, now: number, wind: Wind = { x: 0, y: 0 }) {
+  const dt = snowDelta(seconds), previousY = flake.y, blend = 1 - Math.exp(-5 * dt);
+  flake.windX = (flake.windX ?? 0) + (wind.x - (flake.windX ?? 0)) * blend;
+  flake.windY = (flake.windY ?? 0) + (wind.y - (flake.windY ?? 0)) * blend;
+  flake.y += (flake.speed + flake.windY * 0.25) * dt;
+  flake.x += (flake.drift + Math.sin(now * 0.00045 + flake.phase) * flake.sway + flake.windX) * dt;
+  flake.rotation += (flake.spin + flake.windX * 0.004) * dt;
   return previousY;
 }
-
 export function snowLanding<T extends SnowRoof>(x: number, previousY: number, y: number, radius: number, roofs: readonly T[]): T | undefined {
   if (y <= previousY) return;
   let first: T | undefined;
@@ -29,21 +27,38 @@ export function snowLanding<T extends SnowRoof>(x: number, previousY: number, y:
   }
   return first;
 }
-
-export function accumulateSnow(fill: number, seconds: number, landed = false) {
-  const safe = Math.min(0.72, Math.max(0, Number.isFinite(fill) ? fill : 0));
-  return Math.min(0.72, safe + (0.72 - safe) * (snowDelta(seconds) * 0.008 + (landed ? 0.09 : 0)));
+/** Local mass only: no initial fill and no accumulation clock. */
+export function depositSnow(bins: number[], position: number, amount: number, maximum: number) {
+  const center = Math.round(Math.max(0, Math.min(1, position)) * (bins.length - 1));
+  for (let offset = -2; offset <= 2; offset++) {
+    const index = center + offset;
+    if (index >= 0 && index < bins.length) bins[index] = Math.min(maximum, bins[index] + amount * [0.12, 0.55, 1, 0.55, 0.12][offset + 2]);
+  }
 }
-
-export function shedSnow(fill: number, pressed: boolean) {
-  return Math.max(0.08, Math.min(0.72, fill) * (pressed ? 0.32 : 0.72));
+export function makeGust(from: { x: number; y: number }, to: { x: number; y: number }, elapsedMs: number, now: number): Gust | undefined {
+  if (elapsedMs < 8 || elapsedMs > 120 || !Number.isFinite(elapsedMs)) return;
+  const dx = to.x - from.x, dy = to.y - from.y, speed = Math.hypot(dx, dy) * 1000 / elapsedMs;
+  if (speed < 260 || speed > 6500) return;
+  const scale = Math.min(850, speed) / Math.max(1, Math.hypot(dx, dy));
+  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, vx: dx * scale * 0.48, vy: dy * scale * 0.32,
+    radius: Math.min(135, 72 + speed * 0.045), born: now, duration: 720 };
 }
-
-export function advancePowder(particle: Powder, seconds: number) {
-  const delta = snowDelta(seconds);
-  particle.vx *= Math.exp(-1.6 * delta);
-  particle.vy += 120 * delta;
-  particle.x += particle.vx * delta;
-  particle.y += particle.vy * delta;
-  particle.life = Math.max(0, particle.life - delta);
+export function windAt(x: number, y: number, gusts: readonly Gust[], now: number): Wind {
+  let wx = 0, wy = 0;
+  for (const gust of gusts) {
+    const age = Math.max(0, now - gust.born) / gust.duration;
+    if (age >= 1) continue;
+    const distance = Math.hypot(x - gust.x, y - gust.y) / gust.radius;
+    if (distance >= 1) continue;
+    const weight = (1 - distance) ** 2 * (1 - age) ** 2;
+    wx += gust.vx * weight; wy += gust.vy * weight;
+  }
+  return { x: Math.max(-240, Math.min(240, wx)), y: Math.max(-120, Math.min(120, wy)) };
+}
+export function advancePowder(particle: Powder, seconds: number, wind: Wind = { x: 0, y: 0 }) {
+  const dt = snowDelta(seconds);
+  particle.vx += (wind.x - particle.vx) * (1 - Math.exp(-1.5 * dt));
+  particle.vy += (110 + wind.y * 1.2) * dt;
+  particle.x += particle.vx * dt; particle.y += particle.vy * dt;
+  particle.life = Math.max(0, particle.life - dt);
 }

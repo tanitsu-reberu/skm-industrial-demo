@@ -8,7 +8,7 @@ import { WinterHat } from "@/components/winter-details";
 
 export function Header({ winterEnabled = false }: { winterEnabled?: boolean }) {
   return (
-    <header className="tablet-solid-header sticky top-0 z-40 border-b border-border/80 bg-background/[0.82] backdrop-blur-xl has-[#mobile-navigation]:z-50">
+    <header className={`${winterEnabled ? "winter-header " : ""}tablet-solid-header sticky top-0 z-40 border-b border-border/80 bg-background/[0.82] backdrop-blur-xl has-[#mobile-navigation]:z-50`}>
       <div className="section-shell flex h-16 items-center gap-2 sm:h-[4.5rem] sm:gap-3">
         <Link href="/" className="winter-brand relative flex shrink-0 items-center" aria-label="На главную">
           <picture>

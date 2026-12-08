@@ -1,25 +1,29 @@
-export function SnowCap() {
-  return <span className="snow-cap" aria-hidden="true">
-    <svg viewBox="0 0 200 14" preserveAspectRatio="none" focusable="false">
-      <path d="M0 0H200V5C186 3 182 8 168 7S149 3 134 6S111 10 95 6S74 3 59 7S38 9 23 5S8 8 0 5Z" fill="#d5e0e9" />
-      <path d="M0 0H200V3C183 2 179 6 166 5S149 2 134 4S111 7 96 4S73 1 58 5S37 6 23 3S8 5 0 3Z" fill="#f5f8fc" />
-    </svg>
-  </span>;
-}
-
 export function WinterHat() {
   return <span className="winter-hat" aria-hidden="true">
-    <svg viewBox="0 0 72 52" fill="none" focusable="false">
-      <g className="winter-hat-crown">
-        <path d="M12 37C14 17 20 9 31 8C43 7 45 21 58 20C54 30 44 31 37 26C32 29 30 34 29 39Z" fill="#e30613" />
-        <path d="M20 31C22 23 25 17 30 14M34 14C37 21 39 25 45 26" stroke="#ff6670" strokeWidth="2" strokeLinecap="round" opacity=".55" />
+    <svg viewBox="0 0 100 78" fill="none" focusable="false">
+      <defs>
+        <linearGradient id="skm-hat-fabric" x1="20" y1="16" x2="76" y2="62" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ff4a56"/><stop offset=".42" stopColor="#e30620"/><stop offset="1" stopColor="#94051a"/>
+        </linearGradient>
+        <linearGradient id="skm-hat-fur" x1="36" y1="54" x2="37" y2="73" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ffffff"/><stop offset=".6" stopColor="#f3f5f7"/><stop offset="1" stopColor="#c7d1dc"/>
+        </linearGradient>
+      </defs>
+      <g className="winter-hat-cloth">
+        <path d="M13 60C12 41 22 13 40 8C57 3 65 17 70 27C74 34 81 30 85 34C90 40 88 47 82 49C73 52 65 39 61 36C57 43 63 55 69 61Z" fill="url(#skm-hat-fabric)" stroke="#9f0a20" strokeWidth="1"/>
+        <path d="M62 35C58 29 55 22 47 18C57 30 48 46 44 57L68 61C61 52 57 43 62 35Z" fill="#8c0018" opacity=".28"/>
+        <path d="M23 51C23 36 29 20 40 15C34 24 31 37 31 48" stroke="#ff8990" strokeWidth="2.3" strokeLinecap="round" opacity=".6"/>
+        <path d="M35 54C36 44 39 36 42 31M52 53C49 48 48 43 49 37" stroke="#a40019" strokeWidth="1.7" strokeLinecap="round" opacity=".55"/>
+        <path d="M71 32C74 37 79 40 83 39" stroke="#ff8089" strokeWidth="1.6" strokeLinecap="round" opacity=".55"/>
         <g className="winter-hat-pom">
-          <path d="M58 14L60 17L64 17L64 21L67 24L64 27L64 31L60 31L57 34L54 31L50 31L50 27L47 24L50 21L50 17L54 17Z" fill="#f5f8fc" />
-          <path d="M57 18V29M52 21L62 27M52 27L62 21" stroke="#b6c8d8" strokeWidth="1.3" strokeLinecap="round" />
+          <path d="M84 40C86 37 89 39 90 40C94 39 95 43 94 45C98 47 95 50 94 51C95 55 91 56 89 55C87 58 83 56 82 54C78 54 78 50 79 48C77 45 80 42 82 43Z" fill="url(#skm-hat-fur)"/>
+          <path d="M83 47L87 45M88 51L91 48M84 52L86 50" stroke="#bac8d4" strokeWidth=".9" strokeLinecap="round"/>
         </g>
       </g>
-      <path d="M9 35C17 31 30 33 37 38L34 47C25 43 16 42 7 45Z" fill="#f5f8fc" />
-      <path d="M11 40C19 37 27 39 33 42" stroke="#c2d1df" strokeWidth="2" strokeLinecap="round" />
+      <path d="M10 58C25 51 54 51 72 59L76 68C57 64 25 64 9 70Z" fill="#57101a" opacity=".25"/>
+      <path d="M10 56Q12 53 16 55Q19 51 23 54Q26 51 30 53Q33 50 38 53Q42 50 46 53Q51 51 55 54Q60 52 63 55Q69 53 72 57Q77 57 77 62L77 69Q74 73 70 69Q65 71 62 68Q57 70 53 67Q48 69 44 66Q39 68 35 66Q29 68 25 67Q20 70 17 68Q12 72 8 68L8 61Q7 57 10 56Z" fill="url(#skm-hat-fur)" stroke="#d7dee5" strokeWidth=".6"/>
+      <path d="M14 59Q39 53 69 60" stroke="white" strokeWidth="2.3" strokeLinecap="round"/>
+      <path d="M15 64L14 67M24 61L24 65M34 59L34 64M46 59L47 64M58 61L59 66M69 63L71 67" stroke="#bdcbd5" strokeWidth=".7" strokeLinecap="round" opacity=".75"/>
     </svg>
   </span>;
 }

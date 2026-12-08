@@ -21,7 +21,7 @@ type Flake = {
 };
 
 const MIN_FLAKES = 28;
-const MAX_FLAKES = 160;
+const MAX_FLAKES = 100;
 const SPRITE_SIZE = 96;
 const FRAME_INTERVAL = 1000 / 30;
 const MAX_CANVAS_PIXELS = 4_000_000;
@@ -42,6 +42,13 @@ function makeFlakeSprite(variant: number) {
   const context = canvas.getContext("2d");
   if (!context) return canvas;
 
+  if (variant === 2) {
+    for (const [radius, alpha] of [[32, 0.08], [21, 0.2], [11, 0.85]]) {
+      context.beginPath(); context.arc(48, 48, radius, 0, Math.PI * 2);
+      context.fillStyle = `rgba(246,250,255,${alpha})`; context.fill();
+    }
+    return canvas;
+  }
   const center = SPRITE_SIZE / 2;
   const arm = SPRITE_SIZE * 0.36;
   context.translate(center, center);
@@ -123,15 +130,15 @@ export function Snowfall({ intensity }: { intensity: number }) {
     const makeFlake = (initial: boolean): Flake => ({
       x: random(0, width),
       y: initial ? random(0, height) : random(-36, -4),
-      radius: random(1.1, 4.6),
-      speed: random(13, 48),
-      drift: random(-7, 7),
-      sway: random(3, 13),
+      radius: random(0.8, 2.5),
+      speed: random(18, 33),
+      drift: random(-4, 4),
+      sway: random(2, 7),
       phase: random(0, Math.PI * 2),
-      alpha: random(0.22, 0.76),
+      alpha: random(0.3, 0.7),
       rotation: random(0, Math.PI * 2),
       spin: random(-0.36, 0.36),
-      sprite: Math.floor(random(0, 3)),
+      sprite: Math.random() < 0.75 ? 2 : Math.floor(random(0, 2)),
     });
 
     const resize = () => {
@@ -156,7 +163,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.imageSmoothingEnabled = true;
       const density = Math.max(MIN_FLAKES, width * height / 26000);
-      const count = Math.max(3, Math.round(Math.min(mobile ? 48 : MAX_FLAKES, density * (level / 50))));
+      const count = Math.max(3, Math.round(Math.min(mobile ? 36 : MAX_FLAKES, density * (level / 50))));
       // Preserve trajectories through real resizes/rotation as well.
       for (const flake of flakes) {
         flake.x *= width / Math.max(1, oldWidth);
@@ -180,7 +187,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       surfaces.refresh(now, delta);
       for (const flake of flakes) {
         if (delta > 0) {
-          const previousY = advanceSnowflake(flake, delta, now);
+          const previousY = advanceSnowflake(flake, delta, now, surfaces.wind(flake.x, flake.y, now));
           if (surfaces.land(flake.x, previousY, flake.y, flake.radius, now)) {
             Object.assign(flake, makeFlake(false));
             continue;
@@ -192,7 +199,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
           if (flake.x < -flake.radius) flake.x = width + flake.radius;
           if (flake.x > width + flake.radius) flake.x = -flake.radius;
         }
-        const size = Math.max(6, flake.radius * 3.4);
+        const size = flake.radius * (flake.sprite === 2 ? 5 : 6);
         context.save();
         context.translate(flake.x, flake.y);
         context.rotate(flake.rotation);
@@ -200,7 +207,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
         context.drawImage(sprites[flake.sprite], -size / 2, -size / 2, size, size);
         context.restore();
       }
-      surfaces.drawPowder(context, delta);
+      surfaces.drawPowder(context, delta, now);
       context.globalAlpha = 1;
     };
 
@@ -254,7 +261,7 @@ export function Snowfall({ intensity }: { intensity: number }) {
       ref={canvasRef}
       aria-hidden="true"
       data-snowfall=""
-      className="pointer-events-none fixed inset-0 z-20 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-[45] h-full w-full"
     />
   );
 }
