@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { requestWinterSceneClear } from "@/lib/winter-config";
 import {
   clearVisibleSnow,
   getLocalWinterPreference,
@@ -28,8 +29,12 @@ export function WinterPreferences({ globalEnabled }: WinterPreferencesProps) {
   if (!globalEnabled) return null;
 
   const handleClear = () => {
-    clearVisibleSnow();
-    setStatusMessage("Видимый снег убран");
+    const cleared = requestWinterSceneClear();
+    if (cleared !== null) {
+      setStatusMessage(cleared ? "Снег убран" : "Очистка сейчас недоступна");
+    } else {
+      setStatusMessage(clearVisibleSnow() ? "Видимый снег убран" : "Очистка сейчас недоступна");
+    }
   };
 
   const handleToggle = () => {
@@ -52,7 +57,7 @@ export function WinterPreferences({ globalEnabled }: WinterPreferencesProps) {
         disabled={!localEnabled}
         className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/80 bg-card/70 px-3 text-xs text-muted transition hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50"
       >
-        Убрать снег
+        Очистить снег
       </button>
       <button
         type="button"
@@ -61,7 +66,7 @@ export function WinterPreferences({ globalEnabled }: WinterPreferencesProps) {
         onClick={handleToggle}
         className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-border/80 bg-card/70 px-3 text-xs text-muted transition hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <span>Зимнее оформление</span>
+        <span>Новый год</span>
         <span
           aria-hidden="true"
           className={localEnabled ? "font-medium text-white" : "text-muted"}

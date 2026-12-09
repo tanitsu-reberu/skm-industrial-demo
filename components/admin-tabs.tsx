@@ -34,7 +34,7 @@ export function AdminTabs({
   const tabs: TabDefinition[] = [
     { key: "requests", label: "Заявки", icon: Inbox, content: requests, count: newCount },
     { key: "services", label: "Услуги", icon: Wrench, content: services, count: serviceCount },
-    { key: "appearance", label: "Снег и режим работ", icon: Snowflake, content: appearance },
+    { key: "appearance", label: "Новый год и режим работ", icon: Snowflake, content: appearance },
     { key: "security", label: "Безопасность", icon: ShieldCheck, content: security },
   ];
 

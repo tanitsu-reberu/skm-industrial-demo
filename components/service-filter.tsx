@@ -55,7 +55,7 @@ export function ServiceFilter({ services = staticServices }: { services?: Servic
 
   return (
     <div className="space-y-8">
-      <div className="group relative">
+      <div data-snow-surface="control" className="group relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted transition-colors duration-150 group-focus-within:text-primary" aria-hidden="true" />
         <input
           type="search"

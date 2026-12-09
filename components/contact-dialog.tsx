@@ -127,6 +127,7 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
       <div className="skm-stagger-block" style={{ animationDelay: "335ms" }}>
         <Button
           type="submit"
+          data-snow-surface="control"
           className={cn(
             "w-full transition-[opacity,transform,background-color] duration-350 ease-premium",
             !consentChecked && contactRequestsEnabled && "bg-primary/80",
@@ -189,7 +190,7 @@ export function ContactDialog({ children, serviceTitle }: ContactDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent data-winter-dialog="contact">
         <ContactDialogBody serviceTitle={serviceTitle} onClose={() => setOpen(false)} />
       </DialogContent>
     </Dialog>

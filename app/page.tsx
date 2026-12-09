@@ -91,6 +91,7 @@ export default async function HomePage() {
                 {stats.map(([value, label], index) => (
                   <div
                     key={value}
+                    data-snow-surface="card"
                     style={{ animationDelay: `${290 + index * 75}ms` }}
                     className="hero-stagger hero-stat-card smooth-card rounded-lg border border-border bg-card/70 p-4"
                   >
@@ -131,7 +132,7 @@ export default async function HomePage() {
                 {advantageCards.map((card) => {
                   const Icon = card.icon;
                   return (
-                    <Card key={card.title} className="group flex h-full flex-col">
+                    <Card key={card.title} data-snow-surface="card" className="group flex h-full flex-col">
                       <CardHeader>
                         <div className="mb-4 grid h-11 w-11 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary transition-transform duration-200 ease-premium group-hover:scale-105 group-hover:border-primary/70">
                           <Icon className="h-5 w-5" />
@@ -173,7 +174,7 @@ export default async function HomePage() {
 
         <AnimatedSection>
           <div className="section-shell">
-            <div className="smooth-card rounded-lg border border-border bg-card p-4 sm:p-6 md:p-8">
+            <div data-snow-surface="card" className="smooth-card rounded-lg border border-border bg-card p-4 sm:p-6 md:p-8">
               <div className="max-w-2xl">
                 <Badge>Связаться с нами</Badge>
                 <h2 className="mt-4 font-display text-3xl font-semibold text-white">

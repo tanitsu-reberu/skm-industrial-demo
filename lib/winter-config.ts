@@ -5,6 +5,28 @@
 export const WINTER_LOCAL_STORAGE_KEY = "skm.winter.scene.v1";
 export const WINTER_DEBUG_STORAGE_KEY = "skm.winter.debug";
 
+const CLEAR_SCENE_EVENT = "skm:winter-clear-scene";
+type SceneClearRequest = {handled: boolean; cleared: boolean};
+
+/** Synchronous footer command, separate from the existing visible-only API. */
+export function requestWinterSceneClear(): boolean | null {
+  if (typeof window === "undefined") return null;
+  const detail: SceneClearRequest = {handled: false, cleared: false};
+  window.dispatchEvent(new CustomEvent(CLEAR_SCENE_EVENT, {detail}));
+  return detail.handled ? detail.cleared : null;
+}
+
+export function registerWinterSceneClear(clear: () => boolean): () => void {
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent<SceneClearRequest>).detail;
+    if (!detail || detail.handled) return;
+    detail.handled = true;
+    detail.cleared = clear();
+  };
+  window.addEventListener(CLEAR_SCENE_EVENT, listener);
+  return () => window.removeEventListener(CLEAR_SCENE_EVENT, listener);
+}
+
 export type WinterFeatureFlags = {
   winterHatV2: boolean;
   winterPhysicsV2: boolean;

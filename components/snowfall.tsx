@@ -15,7 +15,7 @@ import {
   stepSimulationClock,
   type ParticleV2,
 } from "@/lib/snow-physics";
-import { getWinterFeatureFlags, isWinterDebugEnabled, resolveWinterMode } from "@/lib/winter-config";
+import { getWinterFeatureFlags, isWinterDebugEnabled, registerWinterSceneClear, resolveWinterMode } from "@/lib/winter-config";
 import {
   getLocalWinterPreference,
   registerSnowScene,
@@ -133,6 +133,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
 
     const atlas = makeCrystalAtlas();
     const rng = createRng(DEFAULT_SEED);
+    const backgroundRng = createRng(DEFAULT_SEED ^ 0x51f15e);
     let localEnabled = getLocalWinterPreference();
     let mode = resolveWinterMode({
       routeExcluded: excludedRoute,
@@ -158,6 +159,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
     let simClock = 0;
     let discardedTime = 0;
     let entryBudget = 0;
+    let contactContext = false;
     let scrolledAt = -1000;
     let scrollOpacity = 1;
     let canvasGeometryDirty = true;
@@ -176,20 +178,20 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
     };
 
     const makeBgFlake = (initial: boolean): ParticleV2 => {
-      const spec = sampleParticleSpec(rng, profile.mobile);
-      const drift = -6 + rng() * 12;
+      const spec = sampleParticleSpec(backgroundRng, profile.mobile);
+      const drift = -6 + backgroundRng() * 12;
       return {
-        x: rng() * Math.max(1, width),
-        y: initial ? rng() * Math.max(1, height) : -spec.size - rng() * 24,
+        x: backgroundRng() * Math.max(1, width),
+        y: initial ? backgroundRng() * Math.max(1, height) : -spec.size - backgroundRng() * 24,
         vx: drift,
         vy: spec.vTerminal,
         vTerminal: spec.vTerminal,
         drift,
-        swayAmp: 2 + rng() * 5,
-        swayPeriod: 6 + rng() * 6,
-        phase: rng() * Math.PI * 2,
-        rotation: rng() * Math.PI * 2,
-        spin: -0.35 + rng() * 0.7,
+        swayAmp: 2 + backgroundRng() * 5,
+        swayPeriod: 6 + backgroundRng() * 6,
+        phase: backgroundRng() * Math.PI * 2,
+        rotation: backgroundRng() * Math.PI * 2,
+        spin: -0.35 + backgroundRng() * 0.7,
         size: spec.size,
         radius: spec.size * 0.5,
         alpha: spec.alpha,
@@ -203,7 +205,8 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
 
     /** PHY-02: foreground particles enter strictly from top (70%) or side (30%, >= 80 px visible trajectory). */
     const spawnForegroundBoundary = (): ParticleV2 | null => {
-      if (width <= 80 || height <= 80) return null;
+      const bounds = surfaces.getEmissionBounds() ?? {left: 0, top: 0, width, height};
+      if (bounds.width <= 80 || bounds.height <= 80) return null;
       const spec = sampleParticleSpec(rng, profile.mobile);
       const fromSide = rng() < 0.3;
       let x = 0;
@@ -211,13 +214,13 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       let drift = -10 + rng() * 20;
       if (fromSide) {
         const leftSide = rng() < 0.5;
-        x = leftSide ? -spec.size * 0.5 : width + spec.size * 0.5;
+        x = leftSide ? bounds.left - spec.size * 0.5 : bounds.left + bounds.width + spec.size * 0.5;
         // Upper 65% of viewport guarantees >= 80 px travel path
-        y = 8 + rng() * Math.max(40, height * 0.65);
+        y = bounds.top + 8 + rng() * Math.max(40, bounds.height * 0.65);
         drift = leftSide ? 18 + rng() * 22 : -(18 + rng() * 22);
       } else {
-        x = rng() * width;
-        y = -spec.size;
+        x = bounds.left + rng() * bounds.width;
+        y = bounds.top - spec.size;
       }
       return {
         x,
@@ -237,8 +240,10 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         sprite: spec.sprite,
         kind: spec.kind,
         foreground: true,
-        depth: rng() < 0.72 ? "blocks" : "controls",
-        mass: spec.mass,
+        depth: contactContext ? "controls" : rng() < 0.5 ? "blocks" : "controls",
+        // A visible crystal carries a small cluster. Only a real swept contact
+        // transfers this mass; intensity affects flux, never gravity or spawn position.
+        mass: spec.mass * 7.5,
       };
     };
 
@@ -312,7 +317,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         advanceParticleV2(f, dt, simClock, surfaces.wind(f.x, f.y, wallNow));
         if (f.y - f.radius > height) {
           f.y = -f.size;
-          f.x = rng() * width;
+          f.x = backgroundRng() * width;
         }
         if (f.x < -f.size) f.x = width + f.size;
         if (f.x > width + f.size) f.x = -f.size;
@@ -412,6 +417,18 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       if (mode === "off") return;
 
       surfaces.refresh(now, delta);
+      const nextContact = surfaces.hasContactDialog();
+      canvas.style.zIndex = nextContact ? "51" : "";
+      if (nextContact !== contactContext) {
+        // Context boundaries never transfer free flakes onto another scene.
+        const ledger = surfaces.getLedger();
+        for (const particle of fgFlakes) {
+          ledger.airborne = Math.max(0, ledger.airborne - particle.mass);
+          ledger.budgetOut += particle.mass;
+        }
+        fgFlakes.length = 0; entryBudget = 0;
+        contactContext = nextContact;
+      }
       if (delta > 0 && mode === "normal") {
         const res = stepSimulationClock(simAcc, delta, (dt) => stepPhysics(dt, now));
         simAcc = res.accumulator;
@@ -435,6 +452,9 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       surfaces.clipProtected?.(context, width, height);
       drawParticles(bgFlakes, fieldOpacity);
       drawParticles(fgFlakes, fieldOpacity);
+      context.restore();
+      context.save();
+      context.translate(-(canvasBox?.left ?? 0), -(canvasBox?.top ?? 0));
       surfaces.drawPowder(context, delta, now);
       context.restore();
       context.globalAlpha = 1;
@@ -477,6 +497,8 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
           `raster=${s.rasterPixels} bg=${s.bgCount} fg=${s.fgCount} dust=${s.dustCount} cpuP95=${s.cpuP95Ms.toFixed(2)}ms disc=${s.discardedTime.toFixed(2)}s\n` +
           `surf: tracked=${s.trackedSurfaces} elig=${s.eligibleSurfaces} froz=${s.frozenSurfaces} excl=${s.budgetExcludedSurfaces} evict=${s.evictions} reads=${s.geometryReads}\n` +
           `ledger: in=${s.ledger.in.toFixed(1)} stored=${s.ledger.stored.toFixed(1)} pend=${s.ledger.pending.toFixed(1)} air=${s.ledger.airborne.toFixed(1)} out=${s.ledger.physicalOut.toFixed(1)} budg=${s.ledger.budgetOut.toFixed(1)} clr=${s.ledger.cleared.toFixed(1)} err=${s.ledgerError.toFixed(4)}`;
+        debugEl.setAttribute("data-snow-surfaces", JSON.stringify(surfaces.getSurfaceDiagnostics()));
+        debugEl.setAttribute("data-snow-modal-policy", contactContext ? "contact-controls-only" : "pause-other-dialogs");
       }
     };
 
@@ -625,6 +647,20 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       getDebugSnapshot: getSnapshot,
     };
     registerSnowScene(commands);
+    const unregisterSceneClear = registerWinterSceneClear(() => {
+      if (mode === "off" || !surfaces.clearScene(window.performance.now(), mode !== "normal")) return false;
+      // Old overflow aggregates and incoming tracked particles cannot put the
+      // removed pile back after a footer clear. New arrivals start naturally.
+      if (contactContext === surfaces.hasContactDialog()) {
+        const ledger = surfaces.getLedger();
+        for (const particle of fgFlakes) {
+          ledger.airborne = Math.max(0, ledger.airborne - particle.mass);
+          ledgerRecordCleared(ledger, particle.mass, "clear");
+        }
+        fgFlakes.length = 0; entryBudget = 0;
+      }
+      return true;
+    });
     const unsubscribeLocal = subscribeLocalWinterPreference((nextValue) => {
       if (nextValue !== localEnabled) applyMode(nextValue);
     });
@@ -661,6 +697,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       window.visualViewport?.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibility);
       unsubscribeLocal();
+      unregisterSceneClear();
       unregisterSnowScene(commands);
       debugEl?.remove();
       const ledger = surfaces.getLedger?.();

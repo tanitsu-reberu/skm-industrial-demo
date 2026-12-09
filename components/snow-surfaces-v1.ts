@@ -1,4 +1,5 @@
 import { createWinterGeometryCache, createWinterActiveClock } from "@/components/snow-surfaces";
+import { registerWinterSceneClear } from "@/lib/winter-config";
 import { advancePowder, depositSnow, makeGust, snowDelta, snowLanding, windAt, type Gust, type Powder, type SnowRoof } from "@/lib/snow-physics";
 
 type Roof = SnowRoof & {
@@ -27,6 +28,7 @@ export function createSnowSurfacesV1(enabled: boolean, reduced: boolean) {
   let brand: HTMLElement | null = null, brandBox: DOMRect | undefined;
   let topBoundary = 0, bottomBoundary = window.innerHeight;
   let clearUntil = 0, clearLast = 0;
+  let sceneHoldUntil = 0, sceneClearInProgress = false;
   const clearing = new Set<Roof>();
   const isMobile = () => window.innerWidth < 768 || window.matchMedia?.("(pointer: coarse)")?.matches === true;
   let mobile = isMobile();
@@ -148,10 +150,27 @@ export function createSnowSurfacesV1(enabled: boolean, reduced: boolean) {
   const land = (x: number, previousY: number, y: number, radius: number, now: number) => {
     if (!enabled || reduced || document.hidden || modalOpen || now - scrolledAt < 140) return false;
     const roof = snowLanding(x, previousY, y, radius, landingRoofs);
-    if (!roof || now < roof.eligibleAt || clearing.has(roof)) return false;
+    if (!roof || now < roof.eligibleAt || clearing.has(roof) || clock.now(now) < sceneHoldUntil) return false;
     depositSnow(roof.bins, (x - roof.left) / roof.width, Math.min(1.5, radius * 0.7), roof.maximum);
     return true;
   };
+  const unregisterSceneClear = enabled ? registerWinterSceneClear(() => {
+    const wallNow = performance.now();
+    clock.pause(document.hidden || checkModalOpen(), wallNow);
+    const now = clock.now(wallNow);
+    if (clock.isPaused()) return false;
+    const visible = new Set(landingRoofs);
+    if (visible.size && !reduced && clearUntil <= now) { clearUntil = now + 450; clearLast = now; }
+    for (const roof of records.values()) {
+      roof.dustMass = 0;
+      if (visible.has(roof) && !reduced) clearing.add(roof);
+      else { roof.bins.fill(0); clearing.delete(roof); }
+    }
+    sceneClearInProgress = clearing.size > 0;
+    sceneHoldUntil = now + (sceneClearInProgress ? 450 : 0) + 700;
+    powder = []; flurries = []; gusts = []; lastPointer = undefined;
+    return true;
+  }) : () => {};
   return {
     clearVisible(now = performance.now()) {
       clock.pause(document.hidden || checkModalOpen(), now);
@@ -203,7 +222,10 @@ export function createSnowSurfacesV1(enabled: boolean, reduced: boolean) {
         const keep = Math.min(1, Math.max(0, clearUntil - activeNow) / Math.max(1, clearUntil - clearLast));
         for (const roof of clearing) roof.bins = roof.bins.map(value => value * keep);
         clearLast = activeNow;
-        if (activeNow >= clearUntil) clearing.clear();
+        if (activeNow >= clearUntil) {
+          clearing.clear();
+          if (sceneClearInProgress) { sceneHoldUntil = activeNow + 700; sceneClearInProgress = false; }
+        }
       }
       gusts = gusts.filter(g => now - g.born < g.duration);
       for (const roof of roofs) for (let i = 0; i < roof.bins.length; i++) {
@@ -269,6 +291,7 @@ export function createSnowSurfacesV1(enabled: boolean, reduced: boolean) {
       powder = powder.filter(p => p.life > 0); context.globalAlpha = 1;
     },
     destroy() {
+      unregisterSceneClear();
       geometry.clear();
       observer?.disconnect();
       window.removeEventListener('scroll', onScroll, true);

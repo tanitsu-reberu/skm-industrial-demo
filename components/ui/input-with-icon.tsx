@@ -15,7 +15,7 @@ const ICON_SLOT_WIDTH = "w-11";
 const InputWithIcon = React.forwardRef<HTMLInputElement, InputWithIconProps>(
   ({ icon: Icon, className, wrapperClassName, style, ...props }, ref) => {
     return (
-      <div className={cn("relative isolate min-w-0", wrapperClassName)}>
+      <div data-snow-surface={props.disabled ? undefined : "control"} className={cn("relative isolate min-w-0 rounded-md", wrapperClassName)}>
         <div
           className={cn(
             "pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center justify-center text-muted",

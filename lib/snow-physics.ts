@@ -6,6 +6,9 @@ export type SnowRoof = { left: number; top: number; width: number };
 export type Powder = {
   x: number; y: number; vx: number; vy: number; life: number; duration: number; radius: number;
   mass?: number;
+  /** Chunks fragment once into lighter, mass-carrying powder. */
+  fragmentAfter?: number;
+  sourceKey?: string;
 };
 export type Gust = { x: number; y: number; vx: number; vy: number; radius: number; born: number; duration: number };
 export type Wind = { x: number; y: number };
@@ -25,6 +28,7 @@ export type SurfaceState = {
   width: number;
   height: number;
   borderRadius: number;
+  borderRadiusY?: number;
   maxHeight: number;
   massBins: Float32Array;
   pendingEjection: MassU;
@@ -268,23 +272,32 @@ export function advanceParticleV2(
 }
 
 /** GEO-01 rounded top contour: local vertical offset dy(u) >= 0 so snow never floats over rounded corners. */
-export function buildRoundedContour(width: number, borderRadius: number, binCount: number): Float32Array {
-  const count = Math.max(8, Math.min(64, Math.round(binCount)));
-  const contour = new Float32Array(count);
-  const r = Math.max(0, Math.min(borderRadius, width * 0.25));
-  if (r <= 0.5 || width <= 0) return contour;
-  for (let i = 0; i < count; i++) {
-    const u = count === 1 ? 0.5 : i / (count - 1);
-    const x = u * width;
-    let dxFromCorner = 0;
-    if (x < r) dxFromCorner = r - x;
-    else if (x > width - r) dxFromCorner = x - (width - r);
-    if (dxFromCorner > 0) {
-      const clamped = Math.min(r, dxFromCorner);
-      contour[i] = r - Math.sqrt(Math.max(0, r * r - clamped * clamped));
-    }
-  }
-  return contour;
+/** Analytical CSS top edge, including elliptical corners after axis scaling. */
+export function roundedRoofOffset(width: number, radiusX: number, radiusY: number, localU: number): number {
+  const rx = Math.max(0, Math.min(radiusX, width / 2));
+  const ry = Math.max(0, radiusY);
+  if (!rx || !ry) return 0;
+  const x = Math.max(0, Math.min(1, localU)) * width;
+  const distance = x < rx ? rx - x : x > width - rx ? x - (width - rx) : 0;
+  return ry * (1 - Math.sqrt(Math.max(0, 1 - (distance / rx) ** 2)));
+}
+
+export function buildRoundedContour(width: number, borderRadius: number, binCount: number, radiusY = borderRadius): Float32Array {
+  const count = Math.max(2, binCount);
+  return Float32Array.from({ length: count }, (_, i) => roundedRoofOffset(width, borderRadius, radiusY, i / (count - 1)));
+}
+
+/** Canvas roofs can follow positive axis-aligned CSS transforms exactly.
+ * Reject rotation, skew, reflection and perspective, including transformed ancestors. */
+export function isAxisAlignedSnowTransform(transform?: string): boolean {
+  if (!transform || transform === "none") return true;
+  const match = transform.match(/^(matrix|matrix3d)\(([^)]+)\)$/);
+  if (!match) return false;
+  const m = match[2].split(",").map(Number);
+  if (m.some(value => !Number.isFinite(value))) return false;
+  if (match[1] === "matrix") return m.length === 6 && m[0] > 0 && m[3] > 0 && Math.abs(m[1]) < 0.0001 && Math.abs(m[2]) < 0.0001;
+  return m.length === 16 && m[0] > 0 && m[5] > 0 && m[10] > 0 && Math.abs(m[15] - 1) < 0.0001 &&
+    [1, 2, 3, 4, 6, 7, 8, 9, 11].every(index => Math.abs(m[index]) < 0.0001);
 }
 
 export function createSurfaceState(params: {
@@ -344,13 +357,7 @@ export function surfaceHeightAt(surface: SurfaceState, localU: number): number {
 }
 
 export function surfaceContourOffsetAt(surface: SurfaceState, localU: number): number {
-  const n = surface.contour.length;
-  if (n === 0) return 0;
-  const f = Math.max(0, Math.min(1, localU)) * (n - 1);
-  const i0 = Math.floor(f);
-  const i1 = Math.min(n - 1, i0 + 1);
-  const t = f - i0;
-  return surface.contour[i0] * (1 - t) + surface.contour[i1] * t;
+  return roundedRoofOffset(surface.width, surface.borderRadius, surface.borderRadiusY ?? surface.borderRadius, localU);
 }
 
 /**
@@ -386,7 +393,7 @@ export function sweptLanding(
     if (maxX < leftEdge || minX > rightEdge) continue;
 
     const minSurfaceY = s.top - s.maxHeight;
-    const maxSurfaceY = s.top + Math.min(s.borderRadius, s.width * 0.25);
+    const maxSurfaceY = s.top + (s.borderRadiusY ?? s.borderRadius);
     if (y1 + radius < minSurfaceY || y0 + radius > maxSurfaceY + 2) continue;
 
     let enter = 0, exit = 1;
@@ -400,6 +407,10 @@ export function sweptLanding(
     }
     const cuts = [enter, exit];
     if (dx !== 0) {
+      for (const x of [s.borderRadius, s.width - s.borderRadius]) {
+        const t = (s.left + x - x0) / dx;
+        if (t > enter && t < exit) cuts.push(t);
+      }
       for (const n of [s.massBins.length, s.contour.length]) {
         for (let i = 1; i < n - 1; i++) {
           const t = (s.left + s.width * i / (n - 1) - x0) / dx;
@@ -414,9 +425,29 @@ export function sweptLanding(
     };
     let toi = -1;
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const a = cuts[i], b = cuts[i + 1], ga = gap(a), gb = gap(b);
-      if (ga <= 0 && gb >= 0 && gb > ga) {
-        toi = a + (b - a) * (-ga / (gb - ga));
+      const a = cuts[i], b = cuts[i + 1], ga = gap(a);
+      if (b <= a || ga > 0) continue;
+      let upper = b, upperGap = gap(b);
+      const rx = s.borderRadius, ry = s.borderRadiusY ?? rx;
+      const midX = x0 + dx * ((a + b) / 2) - s.left;
+      // On a corner, gap is concave. Include its analytical maximum so a
+      // diagonal trajectory crossing a corner twice cannot skip the first hit.
+      if (upperGap < 0 && dx !== 0 && rx > 0 && ry > 0 && (midX < rx || midX > s.width - rx)) {
+        const heightSlope = (surfaceHeightAt(s, (x0 + dx * b - s.left) / s.width) -
+          surfaceHeightAt(s, (x0 + dx * a - s.left) / s.width)) / (b - a);
+        const k = (dy + heightSlope) * rx / (ry * dx);
+        const center = s.left + (midX < rx ? rx : s.width - rx);
+        const peak = (center + rx * k / Math.sqrt(1 + k * k) - x0) / dx;
+        if (peak > a && peak < b) { upper = peak; upperGap = gap(peak); }
+      }
+      if (upperGap >= 0 && upperGap > ga) {
+        let lower = a;
+        for (let iteration = 0; iteration < 32; iteration++) {
+          const middle = (lower + upper) / 2;
+          if (gap(middle) >= 0) upper = middle;
+          else lower = middle;
+        }
+        toi = (lower + upper) / 2;
         break;
       }
     }
@@ -616,7 +647,7 @@ export function rebinSurfaceConservative(
   surface.width = newWidth;
   surface.borderRadius = newBorderRadius;
   surface.maxHeight = Math.max(0, newMaxHeight);
-  surface.contour = buildRoundedContour(newWidth, newBorderRadius, nNew);
+  surface.contour = buildRoundedContour(newWidth, newBorderRadius, nNew, surface.borderRadiusY ?? newBorderRadius);
 
   const dx = Math.max(1, newWidth) / nNew;
   const maxBinMass = surface.maxHeight * surface.densityFactor * dx;
@@ -758,14 +789,18 @@ export function snowProfileV2(
   const tierFactor = degradeTier >= 1 ? 0.8 : 1;
   const minFloor = mobile ? 10 : 24;
   const targetCount = level <= 0 ? 0 : Math.min(cap, Math.max(minFloor, Math.round(scaled * tierFactor)));
-  const bgCount = Math.round(targetCount * 0.35);
-  const fgCount = Math.max(0, targetCount - bgCount);
+  // Count retains the decorative density target; capacity allows a steady
+  // landing stream to coexist with slow flights without starving at level 40.
+  // Below 40, scale available flight slots with flux too: a large fixed floor
+  // otherwise makes low and default converge once both pools have filled.
+  const capacity = level <= 0 ? 0 : Math.round(cap * Math.min(0.45 + 0.55 * level / 100, 0.67 * level / 40) * tierFactor);
+  const bgCount = Math.min(mobile ? 4 : 8, Math.round(targetCount * 0.35), Math.floor(capacity * 0.25));
+  const fgCount = Math.max(0, capacity - bgCount);
 
-  // Entry rate (particles/sec) at 40 / 95 (PHY-02): mobile .35/.65, desktop .9/2.0
-  const baseRate = mobile
-    ? 0.35 + ((level - 40) / 55) * 0.3
-    : 0.9 + ((level - 40) / 55) * 1.1;
-  const entryRate = Math.max(0.1, baseRate * (area / refArea) * tierFactor);
+  // Intensity changes incoming flux only. Terminal speeds and gravity are
+  // independent of it; these bounded pools naturally throttle crowded scenes.
+  const baseRate = (mobile ? 8 : 20) * (level / 40);
+  const entryRate = level <= 0 ? 0 : Math.max(0.1, baseRate * Math.min(1.5, area / refArea) * tierFactor);
 
   const fps = degradeTier >= 3 ? (mobile ? 18 : 24) : (mobile ? 24 : 30);
   return {
@@ -778,6 +813,7 @@ export function snowProfileV2(
     bgCount,
     fgCount,
     cap,
+    capacity,
     entryRate,
     simpleSprites: degradeTier >= 2,
     dustCap: degradeTier >= 2 ? Math.round((mobile ? 24 : 64) * 0.5) : (mobile ? 24 : 64),

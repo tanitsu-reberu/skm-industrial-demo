@@ -64,6 +64,7 @@ export function HeaderNav() {
                 linkRefs.current[item.href] = node;
               }}
               href={item.href}
+              data-no-snow
               prefetch
               aria-current={active ? "page" : undefined}
               className={cn(

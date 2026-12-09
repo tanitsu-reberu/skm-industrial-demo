@@ -28,11 +28,20 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=fa
     addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
   const winterConfig = load('lib/winter-config.ts', {}, { window, process: { env: {} }, URLSearchParams });
   const winterBus = load('lib/winter-scene-bus.ts', { '@/lib/winter-config': winterConfig }, { window, Set });
+  const physics = load('lib/snow-physics.ts',{}, {Math, Float32Array});
+  const ledger = physics.createMassLedger();
   const {SnowfallV2:Snowfall}=load('components/snowfall.tsx',{
     react:{useRef:()=>({current:canvas}),useEffect:fn=>effects.push(fn)},
     '@/components/snowfall-v1':{},
-    '@/components/snow-surfaces':{createSnowSurfaces:()=>({refresh(){},land(){return false;},wind(){return {x:0,y:0};},drawPowder(){},destroy(){}})},
-    '@/lib/snow-physics':load('lib/snow-physics.ts',{}, {Math, Float32Array}),
+    // This raster/timing fixture has no DOM roofs or dialog. Supply the actual
+    // controller contract, including its page/contact context and mass ledger.
+    '@/components/snow-surfaces':{createSnowSurfaces:()=>({
+      refresh(){},land(){return false;},wind(){return {x:0,y:0};},drawPowder(){},destroy(){},
+      hasContactDialog:()=>false,isModalOpen:()=>false,getEmissionBounds:()=>null,
+      getLedger:()=>ledger,clipProtected(){},invalidateGeometry(){},trimPowder(){},
+      releasePending:()=>[],clearVisible(){},closeLedger(){},
+    })},
+    '@/lib/snow-physics':physics,
     '@/lib/winter-config':winterConfig,
     '@/lib/winter-scene-bus':winterBus,
     'next/navigation':{usePathname:()=> '/'},'@/components/use-reduced-motion':{useReducedMotion:()=>reduced},

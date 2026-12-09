@@ -169,7 +169,7 @@ test('admin workspace exposes accessible tabs for every section', () => {
   assert.match(html, /role="tabpanel"/);
   assert.match(html, /aria-selected="true"/);
   assert.match(html, /Заявки/);
-  assert.match(html, /Снег и режим работ/);
+  assert.match(html, /Новый год и режим работ/);
   assert.match(html, /Безопасность/);
   assert.match(html, /requests-panel/);
   assert.match(fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8'), /admin-tab-panel/);

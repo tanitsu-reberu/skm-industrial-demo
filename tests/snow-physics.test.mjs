@@ -68,6 +68,12 @@ function fixture(t,{reduced=false,width=600,top=114,headerBottom=0,opacity=1}={}
   class Target extends EventTarget{handlers=new Set();addEventListener(n,f,o){super.addEventListener(n,f,o);this.handlers.add(f);}removeEventListener(n,f,o){super.removeEventListener(n,f,o);this.handlers.delete(f);}}
   const doc=Object.assign(new Target(),{documentElement:{dataset:{}},body:{},hidden:false,
     querySelectorAll:selector=>selector==='nav.fixed'?[]:[roof],querySelector:selector=>selector==='.winter-brand'?brand:headerBottom?{getBoundingClientRect:()=>({bottom:headerBottom})}:null});
+  // The actual cap renderer now owns a document-attached canvas, while powder
+  // still uses the caller's fixed context. Record both through the same contour
+  // collector below; all existing physics/shape assertions remain unchanged.
+  doc.body.appendChild=canvas=>{canvas.parentElement=doc.body;};
+  doc.createElement=()=>({width:300,height:150,style:{},offsetParent:null,
+    setAttribute(){},getContext:()=>ctx,remove(){this.parentElement=null;}});
   const win=Object.assign(new Target(),{innerHeight:800,innerWidth:1000,scrollY:0});
   const saved=[];
   for(const [key,value] of Object.entries({document:doc,window:win,performance:{now:()=>now},getComputedStyle:()=>({display:'block',visibility:'visible',opacity:String(opacity)}),MutationObserver:class{observe(){}disconnect(){disconnected=true;}}})){
@@ -76,7 +82,7 @@ function fixture(t,{reduced=false,width=600,top=114,headerBottom=0,opacity=1}={}
   const {createSnowSurfaces}=load('../components/snow-surfaces.ts',{'@/lib/snow-physics':physics});
   const controller=createSnowSurfaces(true,reduced);
   const contours=[];let current=[],isCap=false;
-  const ctx={save(){},restore(){},rect(){},clip(){},beginPath(){current=[];isCap=false;},moveTo(){isCap=true;},quadraticCurveTo(x,y){current.push({x,y});},lineTo(){},closePath(){},arc(){isCap=false;if(this.fillStyle==='#edf3f8')powderArcs++;},fill(){if(isCap)contours.push([...current]);}};
+  const ctx={setTransform(){},clearRect(){},save(){},restore(){},rect(){},clip(){},beginPath(){current=[];isCap=false;},moveTo(){isCap=true;},quadraticCurveTo(x,y){current.push({x,y});},lineTo(){},ellipse(){},closePath(){},arc(){isCap=false;if(this.fillStyle==='#edf3f8')powderArcs++;},fill(){if(isCap)contours.push([...current]);}};
   t.after(()=>{controller.destroy();assert.equal(values.size,0);assert.equal(doc.handlers.size,0);assert.equal(win.handlers.size,0);assert.deepEqual(doc.documentElement.dataset,{});
     if(!reduced)assert.ok(disconnected);
     for(const [key,descriptor] of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);
@@ -317,4 +323,32 @@ test('INT-03 & CFG-02: clearVisible clears visible piles over 450ms and winter m
   assert.equal(cfg.resolveWinterMode({ routeExcluded: false, globalEnabled: true, localEnabled: false, reducedMotion: false }), 'off');
   assert.equal(cfg.resolveWinterMode({ routeExcluded: false, globalEnabled: true, localEnabled: true, reducedMotion: true }), 'reduced');
   assert.equal(cfg.resolveWinterMode({ routeExcluded: false, globalEnabled: true, localEnabled: true, reducedMotion: false }), 'normal');
+});
+
+
+test('axis-aligned transforms include positive matrix3d scale/translation but reject skew, perspective and reflection',()=>{
+  for(const value of ['none','matrix(1.05,0,0,0.98,10,-4)','matrix3d(1.05,0,0,0,0,0.98,0,0,0,0,1,0,10,-4,0,1)']) assert(physics.isAxisAlignedSnowTransform(value),value);
+  for(const value of ['matrix(1,.01,0,1,0,0)','matrix(-1,0,0,1,0,0)','matrix3d(1,0,0,0,0,1,0,0,0,0,1,-.002,0,0,0,1)','matrix(NaN,0,0,1,0,0)']) assert(!physics.isAxisAlignedSnowTransform(value),value);
+});
+
+test('winter incoming flux grows with intensity without changing fall motion, and remains bounded on mobile',()=>{
+  const low=physics.snowProfileV2(1365,618,1,20,false),normal=physics.snowProfileV2(1365,618,1,40,false),high=physics.snowProfileV2(1365,618,1,90,false);
+  assert(low.entryRate<normal.entryRate&&normal.entryRate<high.entryRate);assert(normal.entryRate>5);
+  const mobile=physics.snowProfileV2(390,844,3,40,true);assert(mobile.entryRate<normal.entryRate);assert(mobile.bgCount+mobile.fgCount<=40);
+  const a={x:0,y:0,vx:0,vy:24,vTerminal:24,drift:0,swayAmp:0,swayPeriod:6,phase:0,rotation:0,spin:0};
+  const b={...a};for(let i=0;i<120;i++){physics.advanceParticleV2(a,1/120,i/120);physics.advanceParticleV2(b,1/120,i/120);}assert.deepEqual(a,b);
+});
+
+
+test('R1 collision uses the analytical CSS corner, including a twice-crossed diagonal and elliptical scale',()=>{
+  const s=physics.createSurfaceState({key:'corner',generation:1,depth:'controls',left:0,top:100,width:160,height:48,borderRadius:8,maxHeight:2.5,phase:'eligible'});
+  s.contour.fill(100); // The sampled rendering contour is not the collision boundary.
+  for(const ry of [8,6]) {
+    s.borderRadiusY=ry;
+    const hit=physics.sweptLanding(2.3,90,2.3,115,1,'controls',[s]);assert(hit);
+    const expected=100+ry*(1-Math.sqrt(1-((8-2.3)/8)**2));assert(Math.abs(hit.contactY-expected)<1e-8);
+  }
+  s.borderRadiusY=8;
+  const hit=physics.sweptLanding(7,98.8,0,102,1,'controls',[s]);assert(hit,'concave gap crosses twice despite negative endpoint gaps');
+  assert(hit.toi>0&&hit.toi<0.34);
 });

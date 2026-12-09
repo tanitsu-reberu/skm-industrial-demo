@@ -53,7 +53,7 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
             <TypewriterText text="Оформление и режим работ" delayMs={80} triggerOnView />
           </h2>
           <p className="mt-2 max-w-3xl text-base leading-7 text-muted">
-            Снег на сайте, странице входа и в админке. Режим технических работ закрывает только публичные страницы.
+            Единый сезонный режим «Новый год» для публичного сайта. Режим технических работ независим и закрывает только публичные страницы.
           </p>
         </div>
         {maintenanceEnabled ? (
@@ -68,15 +68,15 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
         <fieldset className="rounded-lg border border-border bg-card p-5 sm:p-6">
           <legend className="flex items-center gap-2 px-1 font-display text-xl font-semibold text-white">
             <Snowflake className="h-5 w-5 text-primary" aria-hidden="true" />
-            Снег на сайте
+            Режим «Новый год»
           </legend>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Мягкий снегопад с плавным падением, ветром и разной скоростью снежинок. Если на устройстве включено уменьшение движения, снежинки остаются неподвижными.
+            Управляет всем зимним оформлением целиком: новогодней шапкой на логотипе, снегопадом, сугробами и локальными реакциями. При включённом на устройстве уменьшении движения оформление остаётся спокойным.
           </p>
 
           <label htmlFor="snowEnabled" className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border bg-surface px-3 text-sm font-medium text-white">
             <Checkbox id="snowEnabled" name="snowEnabled" checked={snowEnabled} onChange={(event) => setSnowEnabled(event.target.checked)} />
-            <span>Показывать снег</span>
+            <span>Включить режим «Новый год»</span>
           </label>
 
           <div className="mt-5">
@@ -98,6 +98,7 @@ export function AdminSiteSettings({ settings }: { settings: SiteSettings }) {
               className="h-2 w-full cursor-pointer accent-[#ffb020]"
             />
             <div className="mt-2 flex justify-between text-xs text-muted"><span>Тихо</span><span>Заметно</span></div>
+            <p className="mt-2 text-xs leading-5 text-muted">После сохранения интенсивность задаёт количество снега и темп накопления сугробов. Скорость падения остаётся одинаковой при любом значении и прокрутке.</p>
           </div>
         </fieldset>
 
