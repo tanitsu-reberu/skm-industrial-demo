@@ -1,7 +1,8 @@
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac,randomBytes,randomUUID } from 'node:crypto';
-import { fixture,secret,syntheticToken } from './telegram-fixture.mjs';
+import { fixture as baseFixture,secret,syntheticToken } from './telegram-fixture.mjs';
 import { authenticatorCode } from '../lib/server-totp.mjs';
 import { handleBotUpdate } from '../lib/telegram-core/bot-router.mjs';
 import { logoutTelegram } from '../lib/telegram-core/auth.mjs';
@@ -128,4 +129,48 @@ test('plain owner OTP uses the current challenge and expired commands give a log
  const code=authenticatorCode(secret,Math.floor(+new Date(now)/30000));
  assert.equal(await handleBotUpdate(f.store,api,message(code)),'accepted');
  assert.equal(await handleBotUpdate(f.store,api,message('/new')),'handled');
+});
+
+async function fixture(t,options) {
+ const f=await baseFixture(t,options);
+ if(f)await f.pool.query(await readFile(new URL('../migrations/008-contact-public-number.sql',import.meta.url),'utf8'));
+ return f;
+}
+
+test('manual public commands resolve1 to internal23; signed callbacks keep23 and missing public23 never aliases',async t=>{
+ const f=await fixture(t);if(!f)return;const api=apiFixture();
+ await f.pool.query("SELECT setval(pg_get_serial_sequence('contact_requests','id'),22,true)");
+ const id=await f.contact();assert.equal(String(id),'23');
+ await handleBotUpdate(f.store,api,message('/open 1'));const opened=lastSend(api);assert.match(opened.payload.text,/ЗАЯВКА №1/);assert(!opened.payload.text.includes('ЗАЯВКА №23'));
+ await handleBotUpdate(f.store,api,message('/history 1'));
+ const {botButton}=await import('../lib/telegram-core/bot-views.mjs');
+ const button=await botButton(f.store,f.context,'Open public1','open',{id:String(id)});
+ await handleBotUpdate(f.store,api,callback(button.callback_data,opened));assert.match(lastSend(api).payload.text,/ЗАЯВКА №1/);
+ await handleBotUpdate(f.store,api,message('/reply 1'));assert.match(lastSend(api).payload.text,/заявки №1\./);assert(!lastSend(api).payload.text.includes('#23'));
+ const {ownerCommands}=await import('../lib/telegram-core/bot-views.mjs');
+ for(const command of ['open','history','reply'])assert(ownerCommands.find(c=>c.command===command).description.includes('/'+command+' номер'));
+ for(const command of ['status','cancel'])assert(ownerCommands.find(c=>c.command===command).description.includes('JOB_ID'));
+ await assert.rejects(handleBotUpdate(f.store,api,message('/open 23')),{code:'NOT_FOUND'});
+});
+
+test('R1 stale view receipt recovers via requests without exposing internal23 as public open23',async()=>{
+ // Execute the maintained router branch; stub only authorized store/capability boundaries.
+ const source=await readFile(new URL('../lib/telegram-core/bot-router.mjs',import.meta.url),'utf8');
+ const imports=[...source.matchAll(/^import \{([^}]+)\} from [^\n]+;$/gm)].flatMap(m=>m[1].split(',').map(n=>n.trim()));
+ const code=source.replace(/^import [^\n]+\n/gm,'').replace(/\bexport /g,'');
+ const sent=[],context={owner_id:'9',session_id:'fixture-session',auth_generation:'1',token_generation:'1',binding_generation:'1',chat_id:'9'};
+ const args={id:'23',view_receipt:'expired-view-for-public1'};
+ const deps={randomUUID,enabled:()=>true,rateLimit:async()=>{},
+  authRows:async()=>({owner:{user_id:'9',chat_id:'9',binding_generation:'1'},state:context,config:{token_generation:'1'}}),
+  assertAuthorization:()=>context,
+  readCapability:async()=>({action:'read',args}),
+  acknowledgeRequestView:async(_store,_context,id,receipt)=>{assert.equal(id,'23');assert.equal(receipt.view_receipt,args.view_receipt);throw Object.assign(new Error('stale view'),{code:'FORBIDDEN'});},
+  sendPersonal:async(_store,_api,_context,value)=>{sent.push(value);return {message_id:101};},
+ };
+ const router=new Function(...imports,code+'\nreturn handleBotUpdate;')(...imports.map(name=>deps[name]??(()=>assert.fail('Unexpected router dependency '+name))));
+ const store={env:{},query:async sql=>{assert.equal(sql,'SELECT * FROM telegram_owner WHERE singleton');return {rows:[{user_id:'9',chat_id:'9'}]};},transaction:fn=>fn({query:()=>assert.fail('Recovery must not add database lookups')})};
+ const api=apiFixture(),original={result:{message_id:100},payload:{text:'ЗАЯВКА №1'}};
+ assert.equal(await router(store,api,callback('c_valid-read-capability',original)),'handled');
+ assert.equal(sent.length,1);assert.match(sent[0],/\/requests/);assert.match(sent[0],/выберите нужную заявку, откройте её и подтвердите прочтение снова/);assert(!sent[0].includes('/open'));assert(!sent[0].includes('23'));
+ assert.equal(args.id,'23','Signed callback identity stays internal');
 });

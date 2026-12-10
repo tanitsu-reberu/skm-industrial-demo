@@ -11,7 +11,7 @@ $$;
 GRANT CONNECT ON DATABASE skm_site TO skm_site_mail;
 GRANT USAGE ON SCHEMA public TO skm_site_mail;
 GRANT SELECT (
-    id, name, phone, email, comment, mail_next_attempt_at, mail_sent_at,
+    id, public_number, name, phone, email, comment, mail_next_attempt_at, mail_sent_at,
     mail_attempts, mail_status, mail_last_error
 ), UPDATE (
     mail_next_attempt_at,

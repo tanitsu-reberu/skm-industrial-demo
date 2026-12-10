@@ -32,7 +32,7 @@ class Client:
 
 class MailerTests(unittest.TestCase):
     def fixture(self, observed=True, failures=0, connect_failure=False):
-        contacts = [dict(id=n, name="Fixture", phone="+79990000000", email="reply@example.test", comment="private-message") for n in (1, 2)]
+        contacts = [dict(id=n, public_number=n, name="Fixture", phone="+79990000000", email="reply@example.test", comment="private-message") for n in (1, 2)]
         updates = []
         claims = []
         clients = [Client(failures), Client()]
@@ -57,6 +57,15 @@ class MailerTests(unittest.TestCase):
             with contextlib.redirect_stderr(log):
                 mailer.deliver()
         return updates, claims, clients, log.getvalue()
+
+    def test_public_subject_keeps_internal_message_id_and_claim_grants(self):
+        message = mailer.message(dict(id=23, public_number=1, name="Fixture", phone="1234567", email=None, comment="test"), Address(addr_spec="i@ooo-skmoscow.ru"), Address(addr_spec="i@ooo-skmoscow.ru"))
+        self.assertEqual(str(message["Subject"]), "СКМ — новая заявка с сайта №1")
+        self.assertEqual(str(message["Message-ID"]), "<skm-contact-23@service-skm.ru>")
+        self.assertIn("r.public_number", mailer.CLAIM)
+        grants = (Path(__file__).resolve().parents[1] / "deploy/skm-site-mail-grants.sql").read_text(encoding="utf-8")
+        self.assertIn("id, public_number,", grants)
+        self.assertNotIn("contact_public_number_counter", grants)
 
     def test_send_failure_updates_retry_and_continues(self):
         updates, claims, clients, log = self.fixture(failures=1)
@@ -86,7 +95,7 @@ class MailerTests(unittest.TestCase):
             self.assertEqual(mailer.error_code(error), expected)
 
     def database_fixture(self, phase, failure_count=2, permanent=False, smtp_failure=False):
-        contacts = [dict(id=n, name="Fixture", phone="1234567", email=None, comment="private-message") for n in (1, 2)]
+        contacts = [dict(id=n, public_number=n, name="Fixture", phone="1234567", email=None, comment="private-message") for n in (1, 2)]
         client = Client(1 if smtp_failure else 0)
         calls = []
         remaining = {"ack": 2, "uncertainty": 2} if phase == "ack_and_uncertainty" else {phase: failure_count}
@@ -170,7 +179,7 @@ class MailerTests(unittest.TestCase):
         self.assertEqual(len(client.sent), 0)
 
     def write_path_fixture(self, observed=True, failures=None, message_count=2):
-        contacts = [dict(id=n, name="Fixture", phone="1234567", email=None, comment="private-message") for n in range(1, message_count + 1)]
+        contacts = [dict(id=n, public_number=n, name="Fixture", phone="1234567", email=None, comment="private-message") for n in range(1, message_count + 1)]
         client = Client()
         calls = []
         remaining = dict(failures) if failures is not None else None
@@ -262,7 +271,7 @@ class MailerTests(unittest.TestCase):
         self.assertEqual(len({str(message["Message-ID"]) for message in client.sent}), 8)
 
     def test_reply_to_header_injection_does_not_stop_message(self):
-        contact = dict(id=1, name=None, phone="1234567", email="bad\r\nBcc: hidden@example.test", comment="fixture")
+        contact = dict(id=1, public_number=1, name=None, phone="1234567", email="bad\r\nBcc: hidden@example.test", comment="fixture")
         message = mailer.message(contact, Address(addr_spec="i@ooo-skmoscow.ru"), Address(addr_spec="i@ooo-skmoscow.ru"))
         self.assertIsNone(message["Reply-To"])
         self.assertIsNone(message["Bcc"])

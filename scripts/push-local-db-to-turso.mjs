@@ -50,6 +50,9 @@ async function copyTable(table) {
   console.log(`Copied ${rows.length} rows into ${table}`);
 }
 
+// INSERT OR REPLACE can destroy immutable identities and counter history.
+if (tables.includes("contact_requests")) throw new Error("Contact import disabled: use a reviewed full backup restore preserving public-number mappings and counter high-water");
+
 for (const table of tables) {
   await copyTable(table);
 }

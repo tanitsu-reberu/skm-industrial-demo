@@ -27,7 +27,7 @@ WITH next_request AS (
     SET mail_next_attempt_at = CURRENT_TIMESTAMP + INTERVAL '5 minutes'
     FROM next_request AS n
     WHERE r.id = n.id
-    RETURNING r.id, r.name, r.phone, r.email, r.comment
+    RETURNING r.id, r.public_number, r.name, r.phone, r.email, r.comment
 )
 SELECT row_to_json(claimed) FROM claimed;
 """
@@ -73,7 +73,7 @@ def message(contact, sender, recipient):
     letter = EmailMessage()
     letter["From"] = sender
     letter["To"] = recipient
-    letter["Subject"] = f"СКМ — новая заявка с сайта №{request_id}"
+    letter["Subject"] = f"СКМ — новая заявка с сайта №{int(contact['public_number'])}"
     letter["Message-ID"] = f"<skm-contact-{request_id}@service-skm.ru>"
     letter["Date"] = formatdate(usegmt=True)
     if contact["email"]:

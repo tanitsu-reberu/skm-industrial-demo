@@ -9,7 +9,7 @@ export const viewLabels: Record<RequestView, string> = { new: "Новые", read
 export const botSchema = z.object({ username: z.string().regex(/^[A-Za-z0-9_]{5,32}$/), url: z.string().url() });
 export type BotIdentity = z.infer<typeof botSchema>;
 export const summarySchema = z.object({
-  id: decimal, name: z.string().max(500), created_at: time, last_activity_at: time,
+  id: decimal, public_number: decimal.optional(), name: z.string().max(500), created_at: time, last_activity_at: time,
   status: z.enum(["new", "in_progress", "processed"]), view: viewSchema,
   activity_seq: decimal, read_through_seq: decimal, answered_through_seq: decimal, content_version: decimal,
 });

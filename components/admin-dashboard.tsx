@@ -71,7 +71,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
   }
 
   function deleteRequest(request: AdminContactRequest) {
-    if (!window.confirm(`Удалить заявку #${request.id}?`)) return;
+    if (!window.confirm(`Удалить заявку №${request.public_number}?`)) return;
 
     const formData = new FormData();
     formData.set("requestId", String(request.id));
@@ -150,6 +150,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
               <TableRow key={request.id}>
                 <TableCell>
                   <p className="font-medium text-white">{request.name || "Без имени"}</p>
+                  <p className="text-xs text-muted">Заявка №{request.public_number}</p>
                   <p className="mt-1 text-sm text-muted">{request.phone}</p>
                   {request.email ? <p className="break-all text-sm text-muted">{request.email}</p> : null}
                   {request.consent_version ? <p className="text-xs text-muted">Согласие от {request.consent_version}</p> : null}
@@ -185,6 +186,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-medium text-white">{request.name || "Без имени"}</p>
+                  <p className="text-xs text-muted">Заявка №{request.public_number}</p>
                 <p className="mt-1 text-sm text-muted">{request.phone}</p>
                   {request.email ? <p className="break-all text-sm text-muted">{request.email}</p> : null}
                   {request.consent_version ? <p className="text-xs text-muted">Согласие от {request.consent_version}</p> : null}
@@ -210,7 +212,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
           {selectedRequest ? (
             <>
               <DialogHeader>
-                <DialogTitle>Заявка #{selectedRequest.id}</DialogTitle>
+                <DialogTitle>Заявка №{selectedRequest.public_number}</DialogTitle>
                 <DialogDescription>
                   {selectedRequest.name || "Без имени"} · {selectedRequest.phone} · {formatDate(selectedRequest.created_at)}
                 </DialogDescription>

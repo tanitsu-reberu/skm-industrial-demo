@@ -54,8 +54,8 @@ export function RequestDetail({ id, onChanged }: { id: string; onChanged: () => 
   if (error) return <div className={styles.error} role="alert"><h2>Заявка недоступна</h2><p>{error}</p><button className={styles.secondary} onClick={() => setRevision(n => n + 1)}>Повторить</button></div>;
   if (!detail) return <div className={styles.loading} role="status">Загружаем заявку…</div>;
   const request = detail.request;
-  return <article className={styles.detail} aria-label={`Заявка ${id}`}>
-    <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Заявка № {id} · {viewLabels[request.view]}</p><h2>{request.name || "Без имени"}</h2></div><button className={styles.iconButton} aria-label="Обновить заявку" onClick={() => setRevision(n => n + 1)}><RefreshCw size={18} /></button></div>
+  return <article className={styles.detail} aria-label={request.public_number ? `Заявка № ${request.public_number}` : "Заявка"}>
+    <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Заявка {request.public_number ? `№ ${request.public_number}` : ""} · {viewLabels[request.view]}</p><h2>{request.name || "Без имени"}</h2></div><button className={styles.iconButton} aria-label="Обновить заявку" onClick={() => setRevision(n => n + 1)}><RefreshCw size={18} /></button></div>
     <div className={styles.detailMeta}><span>Создана {moscowTime(request.created_at)}</span><span className={styles.statusPill}>На сайте: {workflow[request.status]}</span></div>
     <p className={styles.hint}>Новые письма проверяются автоматически каждые 20 секунд. Прочтение фиксируется только кнопкой «Прочитано». При ручном обновлении несохранённый ответ очищается.</p>
     <dl className={styles.contactGrid}><div><dt><Phone size={15} />Телефон</dt><dd>{request.phone || "Не указан"}</dd></div><div><dt><Mail size={15} />Эл. почта</dt><dd>{request.email || "Не указана"}</dd></div></dl>

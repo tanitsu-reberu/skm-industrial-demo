@@ -838,6 +838,7 @@ async function runMigrations() {
   await migrateContactConsentSchema(client);
   await migrateCleaningService(client);
   await migrateAuditSqlite(client);
+  await migrateContactPublicNumbers(client);
   await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS service_upload_lock (id INTEGER PRIMARY KEY CHECK (id = 1));
     INSERT OR IGNORE INTO service_upload_lock (id) VALUES (1);
@@ -877,6 +878,7 @@ export type PublicDbUser = Omit<DbUser, "admin_panel_password">;
 
 export type DbContactRequest = {
   id: number;
+  public_number: number | string;
   name: string | null;
   email: string | null;
   consent_version: string | null;
@@ -989,4 +991,38 @@ async function migrateAuditSqlite(client: Client) {
   ]) {
     if (!existing.some(column => column.name === name)) await client.execute(`ALTER TABLE contact_requests ADD COLUMN ${name} ${type}`);
   }
+}
+
+/** Once-only SQLite parity for migration 008. Counter allocation rolls back with its contact. */
+async function migrateContactPublicNumbers(client: Client) {
+  const tx = await client.transaction("write");
+  try {
+    const columns = await dbAllWith<{ name: string }>(tx, "PRAGMA table_info(contact_requests)");
+    if (!columns.some(column => column.name === "public_number")) {
+      await tx.execute("ALTER TABLE contact_requests ADD COLUMN public_number INTEGER CHECK (public_number IS NULL OR (typeof(public_number) = 'integer' AND public_number > 0))");
+      await tx.executeMultiple(`
+        WITH ordered AS (SELECT id, row_number() OVER (ORDER BY created_at,id) AS number FROM contact_requests)
+        UPDATE contact_requests SET public_number=(SELECT number FROM ordered WHERE ordered.id=contact_requests.id);
+        CREATE UNIQUE INDEX contact_public_number_unique ON contact_requests(public_number);
+        CREATE TABLE contact_public_number_counter (singleton INTEGER PRIMARY KEY CHECK (singleton=1), last_value INTEGER NOT NULL CHECK (typeof(last_value)='integer' AND last_value>=0));
+        INSERT INTO contact_public_number_counter SELECT 1,coalesce(max(public_number),0) FROM contact_requests;
+        CREATE TRIGGER contact_public_number_insert_guard BEFORE INSERT ON contact_requests WHEN NEW.public_number IS NOT NULL
+          BEGIN SELECT RAISE(ABORT,'Contact public number is allocated by the database'); END;
+        CREATE TRIGGER contact_public_number_insert AFTER INSERT ON contact_requests BEGIN
+          SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM contact_public_number_counter WHERE singleton=1) THEN RAISE(ABORT,'Contact public counter is missing') END;
+          UPDATE contact_public_number_counter SET last_value=last_value+1 WHERE singleton=1;
+          UPDATE contact_requests SET public_number=(SELECT last_value FROM contact_public_number_counter WHERE singleton=1) WHERE id=NEW.id;
+        END;
+        CREATE TRIGGER contact_public_number_update BEFORE UPDATE OF public_number ON contact_requests
+          WHEN OLD.public_number IS NOT NULL AND NEW.public_number IS NOT OLD.public_number
+          BEGIN SELECT RAISE(ABORT,'Contact public number is immutable'); END;
+        CREATE TRIGGER contact_public_counter_update BEFORE UPDATE ON contact_public_number_counter
+          WHEN NEW.last_value<OLD.last_value OR NEW.singleton IS NOT OLD.singleton
+          BEGIN SELECT RAISE(ABORT,'Contact public counter cannot move backwards'); END;
+        CREATE TRIGGER contact_public_counter_delete BEFORE DELETE ON contact_public_number_counter
+          BEGIN SELECT RAISE(ABORT,'Contact public counter cannot be deleted'); END;
+      `);
+    }
+    await tx.commit();
+  } catch (error) { await tx.rollback(); throw error; } finally { tx.close(); }
 }

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
-import {fixture} from './telegram-fixture.mjs';
+import {fixture as baseFixture} from './telegram-fixture.mjs';
 import {getRequestDetail,getRequestHistory,acknowledgeRequestView,listRequests} from '../lib/telegram-core/conversations.mjs';
 import {previewReply,confirmReply,cancelReply,getReplyJob} from '../lib/telegram-core/replies.mjs';
 import {readFile} from 'node:fs/promises';
@@ -99,7 +99,7 @@ test('optional configuration permission error cannot abort original contact INSE
  const f=await fixture(t);if(!f)return;const role='tg_insert_'+randomUUID().replaceAll('-','');
  await f.pool.query(`CREATE ROLE "${role}"`);t.after(()=>f.pool.query(`DROP OWNED BY "${role}"; DROP ROLE "${role}"`).catch(()=>{}));
  const client=await f.pool.connect();try{
-  await client.query(`GRANT INSERT,SELECT ON contact_requests TO "${role}";GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "${role}"`);
+  await client.query(`GRANT INSERT,SELECT ON contact_requests TO "${role}";GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "${role}";GRANT SELECT,UPDATE ON contact_public_number_counter TO "${role}"`);
   await client.query(`SET ROLE "${role}"`);const row=(await client.query("INSERT INTO contact_requests(phone,comment) VALUES('+70000000000','synthetic failure injection') RETURNING id")).rows[0];assert.ok(row.id);
  }finally{await client.query('RESET ROLE');client.release();}
  assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM contact_requests')).rows[0].n,1);
@@ -195,4 +195,53 @@ test('explicit retry of old uncertain job uses its fresh deadline for transient 
  const second=(await f.pool.query('SELECT * FROM skm_reply_claim()')).rows[0];await f.pool.query('SELECT * FROM skm_reply_dispatch($1,$2,$3)',[second.id,second.claim_id,raw]);
  await f.pool.query("UPDATE contact_reply_jobs SET retry_deadline=clock_timestamp()-interval '1 second' WHERE id=$1",[second.id]);
  await f.pool.query("SELECT skm_reply_result($1,$2,'retry_wait','CONNECT_FAILED')",[second.id,second.claim_id]);assert.equal((await getReplyJob(f.store,f.context,second.id)).state,'failed');
+});
+
+async function fixture(t,options) {
+ const f=await baseFixture(t,options);
+ if(f)await f.pool.query(await readFile(new URL('../migrations/008-contact-public-number.sql',import.meta.url),'utf8'));
+ return f;
+}
+
+test('public numbers are transactional, concurrent, immutable and do not reuse deleted or rolled-back identities',async t=>{
+ const f=await fixture(t);if(!f)return;
+ await f.pool.query("SELECT setval(pg_get_serial_sequence('contact_requests','id'),22,true)");
+ const first=await f.contact();assert.equal(String(first),'23');
+ assert.equal((await f.pool.query('SELECT public_number FROM contact_requests WHERE id=$1',[first])).rows[0].public_number,'1');
+ const c=await f.pool.connect();try{await c.query('BEGIN');await c.query("INSERT INTO contact_requests(name,phone,comment) VALUES('rolled','1234567','fixture')");await c.query('ROLLBACK');}finally{c.release();}
+ assert.equal((await f.pool.query('SELECT last_value FROM contact_public_number_counter')).rows[0].last_value,'1');
+ const ids=await Promise.all(Array.from({length:20},()=>f.contact()));
+ const numbers=(await f.pool.query('SELECT public_number FROM contact_requests ORDER BY public_number')).rows.map(r=>Number(r.public_number));assert.deepEqual(numbers,Array.from({length:21},(_,i)=>i+1));
+ assert.equal(new Set(ids.map(String)).size,20);
+ await assert.rejects(f.pool.query('UPDATE contact_requests SET public_number=99 WHERE id=$1',[first]),/immutable/);
+ await assert.rejects(f.pool.query('INSERT INTO contact_requests(name,phone,comment,public_number) VALUES(\'forge\',\'1234567\',\'fixture\',1)'),/allocated/);
+ await f.pool.query('DELETE FROM contact_requests WHERE public_number=21');
+ const next=await f.contact();assert.equal((await f.pool.query('SELECT public_number FROM contact_requests WHERE id=$1',[next])).rows[0].public_number,'22');
+ await assert.rejects(f.pool.query('UPDATE contact_public_number_counter SET last_value=0'),/backwards/);
+ const summary=await listRequests(f.store,f.context);assert(summary.items.some(r=>r.id===String(first)&&r.public_number==='1'));
+ // A historical signed/internal reference to a deleted row must not resolve to a new public-number match.
+ await f.pool.query('DELETE FROM contact_requests WHERE id=$1',[first]);await assert.rejects(getRequestDetail(f.store,f.context,String(first)),{code:'NOT_FOUND'});
+});
+
+test('migration008 backfills by chronology under non-superuser owner; mail status role cannot touch counter',async t=>{
+ const f=await baseFixture(t);if(!f)return;
+ const owner='contact_owner_'+randomUUID().replaceAll('-',''),mail='contact_mail_'+randomUUID().replaceAll('-','');
+ await f.pool.query('CREATE ROLE "'+owner+'" NOLOGIN NOSUPERUSER');await f.pool.query('CREATE ROLE "'+mail+'" NOLOGIN NOSUPERUSER');
+ try{
+  await f.pool.query("INSERT INTO contact_requests(id,name,phone,comment,created_at) VALUES(50,'Later','1234567','fixture','2026-12-12'),(23,'First','1234567','fixture','2026-12-10')");
+  await f.pool.query('ALTER TABLE contact_requests ADD COLUMN mail_status TEXT');
+  await f.pool.query('ALTER TABLE contact_requests OWNER TO "'+owner+'"');await f.pool.query('GRANT USAGE,CREATE ON SCHEMA public TO "'+owner+'"');
+  const client=await f.pool.connect();try{
+   await client.query('BEGIN');await client.query('SET LOCAL ROLE "'+owner+'"');await client.query(await readFile(new URL('../migrations/008-contact-public-number.sql',import.meta.url),'utf8'));await client.query('COMMIT');
+   const mapping=(await client.query('SELECT id,public_number FROM contact_requests ORDER BY id')).rows;assert.deepEqual(mapping.map(r=>[r.id,r.public_number]),[['23','1'],['50','2']]);
+   assert.equal((await client.query("SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid='contact_public_number_counter'::regclass")).rows[0].owner,owner);
+   await client.query('BEGIN');await client.query('SET LOCAL ROLE "'+owner+'"');await client.query("INSERT INTO contact_requests(name,phone,comment) VALUES('Owner insert','1234567','fixture')");await client.query('COMMIT');
+   await client.query('GRANT USAGE ON SCHEMA public TO "'+mail+'"');await client.query('GRANT SELECT(id,public_number),UPDATE(mail_status) ON contact_requests TO "'+mail+'"');
+   await client.query('BEGIN');await client.query('SET LOCAL ROLE "'+mail+'"');await client.query("UPDATE contact_requests SET mail_status='sent' WHERE id=23");assert.equal((await client.query('SELECT public_number FROM contact_requests WHERE id=23')).rows[0].public_number,'1');await client.query('COMMIT');
+   assert.equal((await client.query("SELECT has_table_privilege($1,'contact_public_number_counter','UPDATE') AS allowed",[mail])).rows[0].allowed,false);
+  }finally{client.release();}
+ }finally{
+  // Reassign only objects created in this disposable fixture DB, then remove role grants.
+  await f.pool.query('REASSIGN OWNED BY "'+owner+'" TO CURRENT_USER');await f.pool.query('DROP OWNED BY "'+owner+'"');await f.pool.query('DROP OWNED BY "'+mail+'"');await f.pool.query('DROP ROLE "'+owner+'"');await f.pool.query('DROP ROLE "'+mail+'"');
+ }
 });

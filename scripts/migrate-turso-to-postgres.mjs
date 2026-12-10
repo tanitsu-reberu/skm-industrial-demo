@@ -135,6 +135,10 @@ async function syncSequence(client, table) {
   `, [`public.${table}`]);
 }
 
+// Contact restoration requires its public-number counter and exact identity mapping.
+// This legacy importer has no such restore protocol; refuse before any destination write.
+if (tableNames.includes("contact_requests")) throw new Error("Contact import disabled: use a reviewed full backup restore preserving public-number mappings and counter high-water");
+
 try {
   const client = await pool.connect();
   try {
