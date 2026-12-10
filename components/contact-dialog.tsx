@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { createContactRequestAction } from "@/lib/actions";
-import { contactFieldOrder, contactFieldLabels, validateContactRequest, type ContactField, type ContactFieldErrors, type ContactFieldIssue, type ContactRequestResult } from "@/lib/contact-validation";
+import { contactFieldOrder, validateContactRequest, type ContactField, type ContactFieldErrors, type ContactFieldIssue, type ContactRequestResult } from "@/lib/contact-validation";
 import { contactConsentPath, contactConsentVersion, contactRequestsEnabled, privacyConsentField } from "@/lib/privacy-policy";
 import { siteConfig } from "@/lib/site-config";
 import { announceAnalyticsGoal } from "@/lib/analytics-events";
@@ -31,16 +31,20 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
   const focusRequested = useRef(false);
   const staleConsent = useRef<ContactFieldIssue[]>([]);
   const [errors, setErrors] = useState<ContactFieldErrors>({});
-  const invalidFields = contactFieldOrder.filter(field => errors[field]?.length);
 
-  const focusField = (field: ContactField) => {
-    formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${field}"]`)?.focus();
-  };
   useEffect(() => {
+    for (const field of contactFieldOrder) {
+      formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${field}"]`)
+        ?.setCustomValidity(errors[field]?.[0]?.message ?? "");
+    }
     if (!pending && focusRequested.current) {
       focusRequested.current = false;
       const first = contactFieldOrder.find(field => errors[field]?.length);
-      if (first) focusField(first);
+      if (first) {
+        const control = formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${first}"]`);
+        control?.focus();
+        control?.reportValidity();
+      }
     }
   }, [errors, pending]);
 
@@ -104,7 +108,7 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
     return <>
       <span id={`${id}-${field}-hint`} className="text-xs font-normal leading-5 text-muted">{hint}</span>
       {errors[field]?.length ? (
-        <span id={`${id}-${field}-errors`} className="grid gap-1 text-sm font-normal leading-5 text-white">
+        <span id={`${id}-${field}-errors`} className="sr-only">
           {errors[field]!.map(issue => <span key={issue.code}>{issue.message}</span>)}
         </span>
       ) : null}
@@ -113,35 +117,27 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
 
   return (
     <form ref={formRef} onSubmit={submit} onChange={refreshErrors} noValidate className="grid gap-4">
-      {invalidFields.length ? (
-        <div role="alert" className="grid gap-2 rounded-md border border-border p-3 text-sm text-white">
-          <p>Проверьте поля: {invalidFields.length}. Причины указаны под каждым полем.</p>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1">
-            {invalidFields.map(field => <li key={field}><a href={`#${field === "privacyConsent" ? consentId : `${id}-${field}`}`} className="focus-ring underline underline-offset-2" onClick={event => { event.preventDefault(); focusField(field); }}>{contactFieldLabels[field]}</a></li>)}
-          </ul>
-        </div>
-      ) : null}
       <input type="hidden" name="consentVersion" value={contactConsentVersion} />
       <fieldset disabled={pending || !contactRequestsEnabled} className="grid min-w-0 gap-4">
         <label className="skm-stagger-block grid gap-1.5 text-sm font-medium text-white" style={{ animationDelay: "75ms" }}>
-          ФИО (необязательно)
+          ФИО
           <Input id={`${id}-name`} name="name" autoComplete="name" aria-invalid={Boolean(errors.name?.length)} aria-describedby={describedBy("name")} />
-          {feedback("name", "До 120 символов. Можно указать только имя или оставить поле пустым.")}
+          {feedback("name", "Необязательно · до 120 символов")}
         </label>
-        <div className="skm-stagger-block grid min-w-0 gap-4 sm:grid-cols-2" style={{ animationDelay: "140ms" }}>
-          <label className="grid min-w-0 gap-1.5 text-sm font-medium text-white">
+        <div className="skm-stagger-block grid min-w-0 items-start gap-4 sm:grid-cols-2" style={{ animationDelay: "140ms" }}>
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium leading-5 text-white">
             Телефон
             <Input id={`${id}-phone`} name="phone" type="tel" autoComplete="tel" required aria-invalid={Boolean(errors.phone?.length)} aria-describedby={describedBy("phone")} />
-            {feedback("phone", "Обязательно: от 7 цифр, до 32 символов с учётом оформления. Допустимы + в начале, пробелы, скобки и дефис.")}
+            {feedback("phone", "Обязательно · от 7 цифр · до 32 знаков")}
           </label>
-          <label className="grid min-w-0 gap-1.5 text-sm font-medium text-white">
-            Электронная почта (необязательно)
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium leading-5 text-white">
+            Эл. почта
             <Input id={`${id}-email`} name="email" type="email" autoComplete="email" aria-invalid={Boolean(errors.email?.length)} aria-describedby={describedBy("email")} />
-            {feedback("email", "До 254 символов. Можно оставить поле пустым.")}
+            {feedback("email", "Необязательно · до 254 знаков")}
           </label>
         </div>
         <label className="skm-stagger-block grid gap-1.5 text-sm font-medium text-white" style={{ animationDelay: "205ms" }}>
-          Сообщение (необязательно)
+          Сообщение
           <textarea
             name="comment"
             rows={3}
@@ -151,7 +147,7 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
             defaultValue={serviceTitle ? `Вопрос по услуге «${serviceTitle}»` : undefined}
             className="focus-ring smooth-input w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base text-white hover:border-[#3f3f46]"
           />
-          {feedback("comment", "До 1200 символов. Можно оставить поле пустым.")}
+          {feedback("comment", "Необязательно · до 1200 символов")}
         </label>
       </fieldset>
       <label
@@ -201,7 +197,7 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
           </span>
         </div>
       </label>
-      {feedback("privacyConsent", "Согласие обязательно для отправки заявки.")}
+      {feedback("privacyConsent", "Обязательно для отправки.")}
       <div className="skm-stagger-block" style={{ animationDelay: "335ms" }}>
         <Button
           type="submit"
