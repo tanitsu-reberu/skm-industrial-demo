@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { createContactRequestAction, type ActionResult } from "@/lib/actions";
-import { contactConsentPath, contactConsentVersion, contactRequestsEnabled, privacyConsentField, privacyConsentMessage } from "@/lib/privacy-policy";
+import { createContactRequestAction } from "@/lib/actions";
+import { contactFieldOrder, contactFieldLabels, validateContactRequest, type ContactField, type ContactFieldErrors, type ContactFieldIssue, type ContactRequestResult } from "@/lib/contact-validation";
+import { contactConsentPath, contactConsentVersion, contactRequestsEnabled, privacyConsentField } from "@/lib/privacy-policy";
 import { siteConfig } from "@/lib/site-config";
 import { announceAnalyticsGoal } from "@/lib/analytics-events";
 
@@ -21,17 +22,60 @@ type ContactDialogProps = {
 function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps, "serviceTitle"> & { onSuccess: () => void }) {
   const id = useId();
   const [pending, startTransition] = useTransition();
-  const [result, setResult] = useState<ActionResult | null>(null);
+  const [result, setResult] = useState<ContactRequestResult | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
   const consentId = `${id}-consent`;
+  const formRef = useRef<HTMLFormElement>(null);
+  const inFlight = useRef(false);
+  const hasValidated = useRef(false);
+  const focusRequested = useRef(false);
+  const staleConsent = useRef<ContactFieldIssue[]>([]);
+  const [errors, setErrors] = useState<ContactFieldErrors>({});
+  const invalidFields = contactFieldOrder.filter(field => errors[field]?.length);
+
+  const focusField = (field: ContactField) => {
+    formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${field}"]`)?.focus();
+  };
+  useEffect(() => {
+    if (!pending && focusRequested.current) {
+      focusRequested.current = false;
+      const first = contactFieldOrder.find(field => errors[field]?.length);
+      if (first) focusField(first);
+    }
+  }, [errors, pending]);
+
+  function check(data: FormData) {
+    const validation = validateContactRequest(data, contactConsentVersion);
+    const next: ContactFieldErrors = validation.success ? {} : { ...validation.fieldErrors };
+    if (staleConsent.current.length) {
+      next.privacyConsent = [
+        ...(next.privacyConsent ?? []).filter(issue => issue.code !== "consent_version"),
+        ...staleConsent.current,
+      ];
+    }
+    return next;
+  }
+
+  function refreshErrors(event: FormEvent<HTMLFormElement>) {
+    if (inFlight.current) return;
+    setResult(null);
+    if (hasValidated.current) setErrors(check(new FormData(event.currentTarget)));
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || !contactRequestsEnabled) return;
+    if (inFlight.current || pending || !contactRequestsEnabled) return;
     const form = event.currentTarget;
     const data = new FormData(form);
+    hasValidated.current = true;
+    const next = check(data);
     setResult(null);
-
+    setErrors(next);
+    if (Object.keys(next).length) {
+      focusRequested.current = true;
+      return;
+    }
+    inFlight.current = true;
     startTransition(async () => {
       try {
         const response = await createContactRequestAction(data);
@@ -41,40 +85,73 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
           form.reset();
           setConsentChecked(false);
           onSuccess();
+        } else if (response.fieldErrors) {
+          staleConsent.current = response.requiresConsentRefresh
+            ? (response.fieldErrors.privacyConsent ?? []).filter(issue => issue.code === "consent_version") : [];
+          focusRequested.current = true;
+          setErrors(response.fieldErrors);
         }
       } catch {
-        setResult({ ok: false, message: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам." });
+        setResult({ ok: false, kind: "network", message: "Не удалось связаться с сервером. Проверьте соединение и попробуйте ещё раз или позвоните нам. Введённые данные сохранены." });
+      } finally {
+        inFlight.current = false;
       }
     });
   }
 
+  const describedBy = (field: ContactField) => `${id}-${field}-hint${errors[field]?.length ? ` ${id}-${field}-errors` : ""}`;
+  function feedback(field: ContactField, hint: string) {
+    return <>
+      <span id={`${id}-${field}-hint`} className="text-xs font-normal leading-5 text-muted">{hint}</span>
+      {errors[field]?.length ? (
+        <span id={`${id}-${field}-errors`} className="grid gap-1 text-sm font-normal leading-5 text-white">
+          {errors[field]!.map(issue => <span key={issue.code}>{issue.message}</span>)}
+        </span>
+      ) : null}
+    </>;
+  }
+
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form ref={formRef} onSubmit={submit} onChange={refreshErrors} noValidate className="grid gap-4">
+      {invalidFields.length ? (
+        <div role="alert" className="grid gap-2 rounded-md border border-border p-3 text-sm text-white">
+          <p>Проверьте поля: {invalidFields.length}. Причины указаны под каждым полем.</p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {invalidFields.map(field => <li key={field}><a href={`#${field === "privacyConsent" ? consentId : `${id}-${field}`}`} className="focus-ring underline underline-offset-2" onClick={event => { event.preventDefault(); focusField(field); }}>{contactFieldLabels[field]}</a></li>)}
+          </ul>
+        </div>
+      ) : null}
       <input type="hidden" name="consentVersion" value={contactConsentVersion} />
       <fieldset disabled={pending || !contactRequestsEnabled} className="grid min-w-0 gap-4">
         <label className="skm-stagger-block grid gap-1.5 text-sm font-medium text-white" style={{ animationDelay: "75ms" }}>
-          ФИО
-          <Input name="name" autoComplete="name" maxLength={120} />
+          ФИО (необязательно)
+          <Input id={`${id}-name`} name="name" autoComplete="name" aria-invalid={Boolean(errors.name?.length)} aria-describedby={describedBy("name")} />
+          {feedback("name", "До 120 символов. Можно указать только имя или оставить поле пустым.")}
         </label>
         <div className="skm-stagger-block grid min-w-0 gap-4 sm:grid-cols-2" style={{ animationDelay: "140ms" }}>
           <label className="grid min-w-0 gap-1.5 text-sm font-medium text-white">
             Телефон
-            <Input name="phone" type="tel" autoComplete="tel" required maxLength={32} />
+            <Input id={`${id}-phone`} name="phone" type="tel" autoComplete="tel" required aria-invalid={Boolean(errors.phone?.length)} aria-describedby={describedBy("phone")} />
+            {feedback("phone", "Обязательно: от 7 цифр, до 32 символов с учётом оформления. Допустимы + в начале, пробелы, скобки и дефис.")}
           </label>
           <label className="grid min-w-0 gap-1.5 text-sm font-medium text-white">
-            Электронная почта
-            <Input name="email" type="email" autoComplete="email" maxLength={254} />
+            Электронная почта (необязательно)
+            <Input id={`${id}-email`} name="email" type="email" autoComplete="email" aria-invalid={Boolean(errors.email?.length)} aria-describedby={describedBy("email")} />
+            {feedback("email", "До 254 символов. Можно оставить поле пустым.")}
           </label>
         </div>
         <label className="skm-stagger-block grid gap-1.5 text-sm font-medium text-white" style={{ animationDelay: "205ms" }}>
-          Сообщение
+          Сообщение (необязательно)
           <textarea
             name="comment"
             rows={3}
-            maxLength={1200}
+            id={`${id}-comment`}
+            aria-invalid={Boolean(errors.comment?.length)}
+            aria-describedby={describedBy("comment")}
             defaultValue={serviceTitle ? `Вопрос по услуге «${serviceTitle}»` : undefined}
             className="focus-ring smooth-input w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base text-white hover:border-[#3f3f46]"
           />
+          {feedback("comment", "До 1200 символов. Можно оставить поле пустым.")}
         </label>
       </fieldset>
       <label
@@ -91,12 +168,12 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
           required
           checked={consentChecked}
           disabled={pending}
-          onInvalid={(event) => event.currentTarget.setCustomValidity(privacyConsentMessage)}
           onChange={(event) => {
-            event.currentTarget.setCustomValidity("");
             setConsentChecked(event.currentTarget.checked);
           }}
           aria-labelledby={`${id}-consent-text`}
+          aria-invalid={Boolean(errors.privacyConsent?.length)}
+          aria-describedby={describedBy("privacyConsent")}
           className="mt-0.5"
         />
         <div id={`${id}-consent-text`} className="min-w-0 flex-1 text-sm leading-6 text-muted">
@@ -124,6 +201,7 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
           </span>
         </div>
       </label>
+      {feedback("privacyConsent", "Согласие обязательно для отправки заявки.")}
       <div className="skm-stagger-block" style={{ animationDelay: "335ms" }}>
         <Button
           type="submit"
@@ -138,7 +216,7 @@ function ContactRequestForm({ serviceTitle, onSuccess }: Pick<ContactDialogProps
         </Button>
       </div>
       {!contactRequestsEnabled ? <p className="skm-stagger-block text-sm text-muted" style={{ animationDelay: "370ms" }}>Приём заявок через сайт пока закрыт.</p> : null}
-      {result && !result.ok ? (
+      {result && !result.ok && result.kind !== "validation" ? (
         <p role="alert" className="text-sm leading-6 text-white">{result.message}</p>
       ) : null}
     </form>

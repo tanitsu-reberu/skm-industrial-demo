@@ -162,10 +162,10 @@ async function main() {
       assert((await db.dbGet("SELECT COUNT(*) AS n FROM admin_security_events WHERE event_type='auth.totp' AND outcome='failure'")).n<=10);
     });
     await check('contact persists once under concurrent duplicates, honest receipt and trusted diagnostics',async()=>{
-      const input={name:'123',phone:'+79990000000',email:'fixture@example.test',comment:'Fixture needle',privacyConsent:'on',consentVersion:load('lib/privacy-policy.ts').contactConsentVersion};
+      const input={name:'Fixture 123',phone:'+79990000000',email:'fixture@example.test',comment:'Fixture needle',privacyConsent:'on',consentVersion:load('lib/privacy-policy.ts').contactConsentVersion};
       const result=await Promise.all(Array.from({length:8},()=>actions.createContactRequestAction(form(input))));assert.equal(result.filter(row=>row.ok).length,1);
       assert.match(result.find(row=>row.ok).message,/принята/);
-      const row=await db.dbGet('SELECT * FROM contact_requests');assert.equal(row.name,'123');assert.equal(row.mail_status,'pending');assert.equal(row.mail_attempts,0);
+      const row=await db.dbGet('SELECT * FROM contact_requests');assert.equal(row.name,'Fixture 123');assert.equal(row.mail_status,'pending');assert.equal(row.mail_attempts,0);
       assert.match(row.diagnostic_ip_hash,/^[a-f0-9]{64}$/);assert.equal(row.diagnostic_agent,'Chrome/Windows');
       const saved=state.headers;state.headers=new Headers({'x-forwarded-for':'192.0.2.99','x-skm-client-ip':'192.0.2.99','user-agent':'secret'});
       assert.deepEqual(await load('lib/security-events.ts').requestDiagnostics(),{ipHash:null,agent:null});state.headers=saved;

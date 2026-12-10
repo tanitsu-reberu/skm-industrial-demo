@@ -120,10 +120,10 @@ export function TypewriterText({
   return (
     <span ref={containerRef} className={cn("inline-grid align-baseline", className)}>
       <span className="sr-only">{text}</span>
-      <span aria-hidden="true" className="skm-typewriter-ghost invisible col-start-1 row-start-1 select-none">
+      <span aria-hidden="true" data-nosnippet="" className="skm-typewriter-ghost invisible col-start-1 row-start-1 select-none">
         {text}
       </span>
-      <span aria-hidden="true" className="skm-typewriter-live col-start-1 row-start-1">
+      <span aria-hidden="true" data-nosnippet="" className="skm-typewriter-live col-start-1 row-start-1">
         {visibleText}
         {showCursor ? (
           <span className="relative inline-block w-0 align-baseline">

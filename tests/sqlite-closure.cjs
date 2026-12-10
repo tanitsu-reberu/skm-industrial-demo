@@ -37,7 +37,7 @@ const form=values=>{const data=new FormData();for(const [key,value] of Object.en
     assert.equal((await actions.verifyAdminPanelPasswordAction(form({password:'SQLite-Password-2026!'}))).ok,true);
     assert.equal((await auth.getCurrentUser()).id,admin.id);assert.equal(await auth.hasAdminPanelAccess(admin.id),true);
     await auth.refreshSessionCookie(admin);assert.equal(await auth.hasAdminPanelAccess(admin.id),true);
-    const input=new FormData();for(const [key,value] of Object.entries({phone:'+79990000000',name:'123',comment:'fixture',email:'',privacyConsent:'on',consentVersion:load('lib/privacy-policy.ts').contactConsentVersion}))input.set(key,value);
+    const input=new FormData();for(const [key,value] of Object.entries({phone:'+79990000000',name:'Fixture 123',comment:'fixture',email:'',privacyConsent:'on',consentVersion:load('lib/privacy-policy.ts').contactConsentVersion}))input.set(key,value);
     assert.equal((await actions.createContactRequestAction(input)).ok,true);assert.equal((await actions.createContactRequestAction(input)).ok,false);
     assert.equal((await actions.getAdminSnapshot()).total,1);
     const contact=(await actions.getAdminSnapshot()).contactRequests[0];

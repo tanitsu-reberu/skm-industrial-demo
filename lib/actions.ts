@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { validateContactRequest, type ContactRequestResult } from "@/lib/contact-validation";
 import { contactConsentVersion, contactRequestsEnabled, hasPrivacyConsent, privacyConsentMessage, privacyConsentVersion } from "@/lib/privacy-policy";
 import {
   createAdminPanelSession,
@@ -141,37 +142,23 @@ export async function revokeAdminPanelAccessAction() {
   return { ok: true, message: "Доступ к админ-панели закрыт." };
 }
 
-const contactRequestSchema = z.object({
-  name: z.string().trim().max(120),
-  phone: z.string().trim().min(7).max(32).regex(/^\+?[0-9 ()-]+$/).refine(value => value.replace(/\D/g, "").length >= 7),
-  email: z.union([z.literal(""), z.string().trim().max(254).email()]),
-  comment: z.string().trim().max(1200),
-});
-
-export async function createContactRequestAction(formData: FormData): Promise<ActionResult> {
+export async function createContactRequestAction(formData: FormData): Promise<ContactRequestResult> {
   const siteSettings = await getSiteSettings();
   if (siteSettings.maintenanceEnabled) {
-    return { ok: false, message: "Сайт на техническом обслуживании. Позвоните или напишите нам — контакты указаны на странице." };
+    return { ok: false, kind: "unavailable", message: "Сайт на техническом обслуживании. Позвоните или напишите нам — контакты указаны на странице." };
   }
-  if (!contactRequestsEnabled) return { ok: false, message: "Приём заявок через сайт пока закрыт." };
-  if (formData.get("privacyConsent") !== "on") return { ok: false, message: privacyConsentMessage };
-  if (formData.get("consentVersion") !== contactConsentVersion) {
-    return { ok: false, message: "Обновите страницу и ознакомьтесь с актуальным согласием." };
-  }
-
-  const input = contactRequestSchema.safeParse({
-    name: formData.get("name") ?? "",
-    phone: formData.get("phone"),
-    email: formData.get("email") ?? "",
-    comment: formData.get("comment") ?? "",
-  });
-  if (!input.success) return { ok: false, message: "Проверьте телефон, email и длину полей." };
+  if (!contactRequestsEnabled) return { ok: false, kind: "unavailable", message: "Приём заявок через сайт пока закрыт." };
+  const input = validateContactRequest(formData, contactConsentVersion);
+  if (!input.success) return {
+    ok: false, kind: "validation", message: "Проверьте отмеченные поля.",
+    fieldErrors: input.fieldErrors, requiresConsentRefresh: input.requiresConsentRefresh,
+  };
 
   const { name, phone, email, comment } = input.data;
   try {
-    if (!(await reserveAttempt("contact:global", 60_000, 30))) return { ok: false, message: "Попробуйте через минуту." };
+    if (!(await reserveAttempt("contact:global", 60_000, 30))) return { ok: false, kind: "rate_limit", message: "Попробуйте через минуту." };
     const fingerprint = createHash("sha256").update(JSON.stringify([name, phone.replace(/\D/g, ""), email, comment])).digest("hex");
-    if (!(await reserveAttempt("contact:" + fingerprint, 60_000, 1))) return { ok: false, message: "Повторная заявка. Попробуйте через минуту." };
+    if (!(await reserveAttempt("contact:" + fingerprint, 60_000, 1))) return { ok: false, kind: "rate_limit", message: "Повторная заявка. Попробуйте через минуту." };
     const diagnostic = await requestDiagnostics();
     await dbRun(
       `INSERT INTO contact_requests (name, phone, email, comment, consent_version, consented_at, mail_next_attempt_at,
@@ -181,7 +168,7 @@ export async function createContactRequestAction(formData: FormData): Promise<Ac
     );
   } catch {
     console.error("[contact-request] database write failed");
-    return { ok: false, message: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам." };
+    return { ok: false, kind: "submission", message: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам." };
   }
 
   return { ok: true, message: "Заявка принята. Мы свяжемся с вами." };

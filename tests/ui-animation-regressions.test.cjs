@@ -151,6 +151,14 @@ test('typewriter initial HTML contains complete visible text before JS, and rese
   const html = renderToStaticMarkup(React.createElement(TypewriterText, { text: 'Полный заголовок', triggerOnView: true }));
   assert.match(html, /skm-typewriter-live[^>]*>Полный заголовок/);
   assert.match(html, /skm-typewriter-ghost[^>]*>Полный заголовок/);
+  const decorated = [...html.matchAll(/<span\b([^>]*)>/g)].filter(([, attrs]) => /\bdata-nosnippet=""/.test(attrs));
+  assert.equal(decorated.length, 2);
+  for (const [, attrs] of decorated) {
+    assert.match(attrs, /aria-hidden="true"/);
+    assert.match(attrs, /skm-typewriter-(?:ghost|live)/);
+  }
+  assert.match(html, /<span class="sr-only">Полный заголовок<\/span>/);
+  assert.equal((html.match(/>Полный заголовок</g) || []).length, 3, 'Snippet hints retain all existing SSR animation layers');
 });
 
 test('live reduced motion reveals text, disconnects observers, cancels delay/interval and unsubscribes', () => {
