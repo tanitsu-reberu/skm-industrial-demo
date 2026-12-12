@@ -105,19 +105,23 @@ function approx(a,b,tol=0.0001){assert(Number.isFinite(a));assert(Math.abs(a-b)<
 function seed(w,s) {w.time(1000);s.refresh(1000,0);assert(s.land(50,97,102,1,1000));approx(s.getLedger().in,5);}
 
 test('natural boundary stream reaches all service and home FAQ roofs without direct deposits',()=>{
-  for(const intensity of [40,90])for(const {width,roofWidth,count} of [
+  for(const intensity of [40,90])for(const {width,roofWidth,count,height=800,start=180,gap=100,offset,buttonHeight=56} of [
     {width:390,roofWidth:350,count:3},
     {width:1000,roofWidth:960,count:3},
     {width:1920,roofWidth:1216,count:3},
     {width:2560,roofWidth:1216,count:3},
     {width:390,roofWidth:350,count:5},
     {width:1000,roofWidth:768,count:5},
+    {width:1280,roofWidth:768,count:5},
+    {width:1440,roofWidth:768,count:5},
     {width:1920,roofWidth:768,count:5},
     {width:2560,roofWidth:768,count:5},
+    {width:1280,roofWidth:766.9333,count:5,height:960,start:341.8667,gap:77.0667,offset:250.6667,buttonHeight:64},
+    {width:390,roofWidth:345.6,count:5,height:844,start:243.975,gap:93.0667,offset:16.5333,buttonHeight:80},
   ])for(const seed of width===2560?[20261208,20261209,20261210]:[20261208]) {
-    const w=world({width,height:800,sourceOverrides:{'components/snowfall.tsx':fs.readFileSync(path.join(root,'components/snowfall.tsx'),'utf8').replace('const DEFAULT_SEED = 20261208;',`const DEFAULT_SEED = ${seed};`)}});
-    const tops=Array.from({length:count},(_,i)=>180+i*100),left=(width-roofWidth)/2;
-    const buttons=tops.map(top=>{const el=new w.Element(top,roofWidth,left);el.tagName='BUTTON';el.box.height=56;el.dataset.snowSurface='faq';el.computed.position='relative';el.parentElement=w.document.body;return el;});
+    const w=world({width,height,sourceOverrides:{'components/snowfall.tsx':fs.readFileSync(path.join(root,'components/snowfall.tsx'),'utf8').replace('const DEFAULT_SEED = 20261208;',`const DEFAULT_SEED = ${seed};`)}});
+    const tops=Array.from({length:count},(_,i)=>start+i*gap),left=offset??(width-roofWidth)/2;
+    const buttons=tops.map(top=>{const el=new w.Element(top,roofWidth,left);el.tagName='BUTTON';el.box.height=buttonHeight;el.dataset.snowSurface='faq';el.computed.position='relative';el.parentElement=w.document.body;return el;});
     const physics=w.load('lib/snow-physics.ts'),advance=physics.advanceParticleV2,births=[],seen=new WeakSet();
     physics.advanceParticleV2=(p,...args)=>{
       if(p.foreground&&!p.isAggregate&&!seen.has(p)){

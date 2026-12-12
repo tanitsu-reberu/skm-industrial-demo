@@ -229,9 +229,14 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
             ? Math.min(target.left + target.width - inset, Math.max(target.left + inset, bounds.left + 120))
             : Math.max(target.left + inset, Math.min(target.left + target.width - inset, bounds.left + bounds.width - 120));
           const travel = Math.abs(landingX - x);
-          if (travel >= 80 && travel <= 220) {
-            y = target.top - 25;
-            drift = (leftSide ? 1 : -1) * travel * spec.vTerminal / 25;
+          if (travel >= 80 && travel <= 400) {
+            // Intermediate-width centered columns can be too far from the
+            // side for the short lane, yet too close for a top-entry slant.
+            // A longer downward approach crosses that gap without increasing
+            // the particle budget or changing its terminal fall speed.
+            const drop = Math.max(25, Math.min(64, (target.top - Math.max(bounds.top, target.previousTop)) * 0.6));
+            y = target.top - drop;
+            drift = (leftSide ? 1 : -1) * travel * spec.vTerminal / drop;
             faqStream = true;
           }
         }
