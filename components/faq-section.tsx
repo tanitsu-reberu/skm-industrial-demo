@@ -49,6 +49,7 @@ export function FaqSection({
                 <button
                   id={triggerId}
                   type="button"
+                  data-snow-surface="faq"
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpenIndex(isOpen ? null : index)}

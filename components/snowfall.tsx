@@ -212,15 +212,55 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       let x = 0;
       let y = 0;
       let drift = -10 + rng() * 20;
+      let faqStream = false;
       if (fromSide) {
         const leftSide = rng() < 0.5;
         x = leftSide ? bounds.left - spec.size * 0.5 : bounds.left + bounds.width + spec.size * 0.5;
         // Upper 65% of viewport guarantees >= 80 px travel path
         y = bounds.top + 8 + rng() * Math.max(40, bounds.height * 0.65);
         drift = leftSide ? 18 + rng() * 22 : -(18 + rng() * 22);
+        // Keep the existing side-entry share, but let a crosswind reach
+        // stacked FAQ roofs instead of every crystal hitting the upper row.
+        // Birth stays outside the viewport; only swept collisions add mass.
+        const target = surfaces.nextBoundaryTarget();
+        if (target && target.width >= 180 && target.top > bounds.top + 32 && target.top < bounds.top + bounds.height - 8) {
+          const inset = Math.min(24, target.width / 4);
+          const landingX = leftSide
+            ? Math.min(target.left + target.width - inset, Math.max(target.left + inset, bounds.left + 120))
+            : Math.max(target.left + inset, Math.min(target.left + target.width - inset, bounds.left + bounds.width - 120));
+          const travel = Math.abs(landingX - x);
+          if (travel >= 80 && travel <= 220) {
+            y = target.top - 25;
+            drift = (leftSide ? 1 : -1) * travel * spec.vTerminal / 25;
+            faqStream = true;
+          }
+        }
       } else {
         x = bounds.left + rng() * bounds.width;
         y = bounds.top - spec.size;
+        // Centered narrow columns can be hundreds of pixels from a side edge.
+        // Use the existing top-entry stream there: approach just outside the
+        // higher FAQ roofs, reaching the selected rounded edge from above.
+        const target = surfaces.nextBoundaryTarget();
+        if (target && target.width >= 180 && target.top > bounds.top + 80 && target.top < bounds.top + bounds.height - 8) {
+          const radius = spec.size * 0.5;
+          // Integrated sway (amplitude <= 7) plus horizontal relaxation can
+          // displace the straight approach by almost 16 px. Leave clearance
+          // on both sides of the previous roof, rather than grazing its edge.
+          const swayMargin = 18;
+          const inset = radius + swayMargin + 12;
+          const clearance = radius + swayMargin + 4;
+          const gap = Math.max(1, target.top - Math.max(bounds.top, target.previousTop));
+          const offset = (inset + clearance) * Math.max(0, target.previousTop - y) / gap + clearance;
+          const fromLeft = x < bounds.left + bounds.width / 2;
+          const startX = fromLeft ? target.left - offset : target.left + target.width + offset;
+          const landingX = fromLeft ? target.left + inset : target.left + target.width - inset;
+          if (startX >= bounds.left + radius && startX <= bounds.left + bounds.width - radius) {
+            x = startX;
+            drift = (landingX - x) * spec.vTerminal / Math.max(1, target.top - y);
+            faqStream = true;
+          }
+        }
       }
       return {
         x,
@@ -240,7 +280,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         sprite: spec.sprite,
         kind: spec.kind,
         foreground: true,
-        depth: contactContext ? "controls" : rng() < 0.5 ? "blocks" : "controls",
+        depth: contactContext || faqStream ? "controls" : rng() < 0.5 ? "blocks" : "controls",
         // A visible crystal carries a small cluster. Only a real swept contact
         // transfers this mass; intensity affects flux, never gravity or spawn position.
         mass: spec.mass * 7.5,

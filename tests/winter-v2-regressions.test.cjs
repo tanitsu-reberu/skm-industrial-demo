@@ -104,6 +104,50 @@ function world({width=1000,height=800,local=true,reduced=false,flags={},offset=0
 function approx(a,b,tol=0.0001){assert(Number.isFinite(a));assert(Math.abs(a-b)<tol,`${a} != ${b}`);}
 function seed(w,s) {w.time(1000);s.refresh(1000,0);assert(s.land(50,97,102,1,1000));approx(s.getLedger().in,5);}
 
+test('natural boundary stream reaches all service and home FAQ roofs without direct deposits',()=>{
+  for(const intensity of [40,90])for(const {width,roofWidth,count} of [
+    {width:390,roofWidth:350,count:3},
+    {width:1000,roofWidth:960,count:3},
+    {width:1920,roofWidth:1216,count:3},
+    {width:2560,roofWidth:1216,count:3},
+    {width:390,roofWidth:350,count:5},
+    {width:1000,roofWidth:768,count:5},
+    {width:1920,roofWidth:768,count:5},
+    {width:2560,roofWidth:768,count:5},
+  ])for(const seed of width===2560?[20261208,20261209,20261210]:[20261208]) {
+    const w=world({width,height:800,sourceOverrides:{'components/snowfall.tsx':fs.readFileSync(path.join(root,'components/snowfall.tsx'),'utf8').replace('const DEFAULT_SEED = 20261208;',`const DEFAULT_SEED = ${seed};`)}});
+    const tops=Array.from({length:count},(_,i)=>180+i*100),left=(width-roofWidth)/2;
+    const buttons=tops.map(top=>{const el=new w.Element(top,roofWidth,left);el.tagName='BUTTON';el.box.height=56;el.dataset.snowSurface='faq';el.computed.position='relative';el.parentElement=w.document.body;return el;});
+    const physics=w.load('lib/snow-physics.ts'),advance=physics.advanceParticleV2,births=[],seen=new WeakSet();
+    physics.advanceParticleV2=(p,...args)=>{
+      if(p.foreground&&!p.isAggregate&&!seen.has(p)){
+        seen.add(p);births.push({x:p.x,y:p.y,radius:p.radius,size:p.size,mass:p.mass});
+        assert(Number.isFinite(p.drift)&&Number.isFinite(p.vx));
+        assert(p.y===-p.size||p.x===-p.radius||p.x===width+p.radius,'every new mass particle starts at a real viewport boundary');
+      }
+      return advance(p,...args);
+    };
+    w.setNodes(buttons);w.render(count===5?'/':'/services/fixture','SnowfallV2',intensity);w.run(35);
+    const s=w.controller(),roofs=s.getSurfaceDiagnostics().filter(row=>tops.includes(row.rect.top));
+    assert.equal(roofs.length,count);
+    assert(roofs.every(row=>row.landings>0&&row.stored>0),JSON.stringify({width,roofWidth,count,intensity,seed,roofs}));
+    approx(s.getLedger().in,births.reduce((sum,p)=>sum+p.mass,0),0.02);
+    approx(s.getStats().ledgerError,0,0.02);
+    for(const button of buttons)assert(button.children?.some(child=>child.hasAttribute('data-snow-cap')));
+    const before=s.getLedger().stored;
+    for(const delta of [80,-80]){
+      w.emit('transitionrun',{type:'transitionrun',target:buttons[0].parentElement,propertyName:'grid-template-rows'});
+      for(const button of buttons.slice(1))button.box.top+=delta;
+      w.mutate();w.time(35000);s.refresh(35000,0);s.drawPowder(w.context,0,35000);
+      approx(s.getLedger().stored,before,0.02);
+      for(const button of buttons)assert(button.children?.some(child=>child.hasAttribute('data-snow-cap')),'natural pile survives accordion reflow');
+      w.emit('transitionend',{type:'transitionend',target:buttons[0].parentElement,propertyName:'grid-template-rows'});
+    }
+    console.log(JSON.stringify({probe:'natural-faq',width,roofWidth,count,intensity,seed,seconds:35,landings:roofs.map(row=>({top:row.rect.top,count:row.landings}))}));
+    w.destroy();
+  }
+});
+
 test('closed answer masks cannot erase lower FAQ roofs; partial opening clips only visible text',()=>{
   const w=world(),clip=new w.Element(170,600,0),paragraph=new w.Element(170,600,0);
   clip.box.height=0;clip.computed.overflow='hidden';paragraph.box.height=350;paragraph.tagName='P';paragraph.parentElement=clip;

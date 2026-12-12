@@ -37,7 +37,7 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=fa
     // controller contract, including its page/contact context and mass ledger.
     '@/components/snow-surfaces':{createSnowSurfaces:()=>({
       refresh(){},land(){return false;},wind(){return {x:0,y:0};},drawPowder(){},destroy(){},
-      hasContactDialog:()=>false,isModalOpen:()=>false,getEmissionBounds:()=>null,
+      hasContactDialog:()=>false,isModalOpen:()=>false,getEmissionBounds:()=>null,nextBoundaryTarget:()=>null,
       getLedger:()=>ledger,clipProtected(){},invalidateGeometry(){},trimPowder(){},
       releasePending:()=>[],clearVisible(){},closeLedger(){},
     })},

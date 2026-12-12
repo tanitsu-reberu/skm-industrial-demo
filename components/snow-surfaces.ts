@@ -273,6 +273,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
   let powder: Powder[] = [];
   let gusts: Gust[] = [];
   let pendingCursor = 0;
+  let boundaryCursor = 0;
 
   const ledger: MassLedger = createMassLedger(0);
   let totalPending: MassU = 0;
@@ -1283,6 +1284,15 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
     isModalOpen: () => modalOpen,
     hasContactDialog: () => Boolean(contactDialog),
     getEmissionBounds: emissionBounds,
+    nextBoundaryTarget() {
+      const candidates = activeRecords.filter(rec => rec.element.dataset.snowSurface === "faq" &&
+        rec.state.phase === "eligible" && landingStates.includes(rec.state) && rec.visibleArea > 0);
+      if (!candidates.length) return null;
+      const target = candidates[boundaryCursor++ % candidates.length].state;
+      const previousTop = candidates.reduce((top, rec) => rec.state.top < target.top
+        ? Math.max(top, rec.state.top) : top, 0);
+      return { left: target.left, top: target.top, width: target.width, previousTop };
+    },
     wind(x: number, y: number, now: number) {
       return windAt(x, y, gusts, now);
     },
