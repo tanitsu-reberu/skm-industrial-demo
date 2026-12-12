@@ -51,7 +51,7 @@ function nodes(tree) {
 // Small hook host for source effect/timer lifecycle tests. It executes callbacks
 // and dependency cleanups; real React SSR below independently checks initial HTML.
 // This does not claim to emulate browser focus, layout or React scheduling.
-function runtime({ reduced = false } = {}) {
+function runtime({ reduced = false, onSegment = () => {} } = {}) {
   let now = 0, nextId = 1, cursor = 0, dirty = false, component, props, tree;
   const slots = [], pending = [], tasks = new Map(), listeners = new Map(), observers = [];
   const media = new Map();
@@ -105,6 +105,13 @@ function runtime({ reduced = false } = {}) {
     }
   }
   const hooks = { ...React, useState, useEffect, useLayoutEffect: useEffect,
+    useMemo(fn, deps) {
+      const i = cursor++;
+      if (!slots[i] || deps.some((item, index) => !Object.is(item, slots[i].deps[index]))) {
+        slots[i] = { deps, value: fn() };
+      }
+      return slots[i].value;
+    },
     useId() { const i = cursor++; if (!slots[i]) slots[i] = { value: 'fixture-' + i }; return slots[i].value; },
     useRef(initial) { const i = cursor++; if (!slots[i]) slots[i] = { current: initial }; return slots[i]; },
     useSyncExternalStore(subscribe, getSnapshot) {
@@ -112,7 +119,10 @@ function runtime({ reduced = false } = {}) {
       return getSnapshot();
     } };
   const load = loader({ react: hooks, 'react-dom': { createPortal: children => children }, 'next/navigation': { usePathname: () => '/services' } },
-    { window, document, Element, HTMLElement: Element, IntersectionObserver, URL });
+    { window, document, Element, HTMLElement: Element, IntersectionObserver, URL,
+      Intl: { Segmenter: class extends Intl.Segmenter {
+        segment(text) { onSegment(); return super.segment(text); }
+      } } });
   function flush() {
     let runs = 0;
     do {
@@ -127,6 +137,7 @@ function runtime({ reduced = false } = {}) {
   return { load, window, document, observers, tasks, media, Element,
     dispatch(name, event) { for (const fn of listeners.get(name) ?? []) fn(event); flush(); },
     mount(fn, values = {}) { component = fn; props = values; flush(); },
+    update(values) { props = values; flush(); },
     get tree() { return tree; },
     act(fn) { fn(); flush(); },
     motion(value) { const item = matchMedia('(prefers-reduced-motion: reduce)'); item.matches = value;
@@ -159,6 +170,31 @@ test('typewriter initial HTML contains complete visible text before JS, and rese
   }
   assert.match(html, /<span class="sr-only">Полный заголовок<\/span>/);
   assert.equal((html.match(/>Полный заголовок</g) || []).length, 3, 'Snippet hints retain all existing SSR animation layers');
+});
+
+test('typewriter segments once per text while preserving every timed reveal', (t) => {
+  let segments = 0;
+  const host = runtime({ onSegment: () => segments++ });
+  const text = 'Монтаж и обслуживание вентиляции и холодоснабжения в Москве.';
+  host.mount(host.load('components/typewriter-text.tsx').TypewriterText, { text, delayMs: 40 });
+  const liveText = () => nodes(host.tree).find(node => node.props.className?.includes('skm-typewriter-live')).props.children[0];
+  let reveals = 0;
+  for (let elapsed = 32; elapsed <= 1800; elapsed += 32) {
+    host.advance(32);
+    const count = elapsed < 40 ? 0 : Math.min(text.length, Math.floor(Math.floor((elapsed - 40) / 32) * 32 / 26));
+    assert.equal(liveText(), text.slice(0, count));
+    if (count > 0) reveals++;
+  }
+  assert.equal(liveText(), text);
+  t.diagnostic(JSON.stringify({ textGraphemes: text.length, segments, sampledReveals: reveals }));
+  assert.equal(segments, 1, 'timer updates must reuse grapheme segmentation');
+  const replacement = 'СКМ и\u0306 👨‍🔧 🇷🇺';
+  host.update({ text: replacement, delayMs: 40 });
+  host.advance(400);
+  assert.equal(liveText(), replacement);
+  assert.equal(segments, 2, 'changed text must invalidate the cached graphemes');
+  host.unmount();
+  assert.equal(host.tasks.size, 0);
 });
 
 test('live reduced motion reveals text, disconnects observers, cancels delay/interval and unsubscribes', () => {

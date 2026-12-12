@@ -96,7 +96,7 @@ test('typewriter uses the same character cadence for short and long headings',()
   const text='A'.repeat(length);
   const window={performance:{now:()=>now},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval:(fn,delay)=>{intervals.set(++id,{fn,delay});return id;},clearInterval:id=>intervals.delete(id)};
   const {TypewriterText}=load('components/typewriter-text.tsx',{
-    react:{useRef:()=>({current:null}),useEffect:fn=>effects.push(fn),useState:initial=>{
+    react:{useMemo:fn=>fn(),useRef:()=>({current:null}),useEffect:fn=>effects.push(fn),useState:initial=>{
       const index=state++;return [index===0?1:initial,value=>{if(index===2)counts.push(value);}];}},
     '@/lib/utils':{cn:()=>''},'@/components/use-reduced-motion':{useReducedMotion:()=>false},
   },{window,Math,IntersectionObserver:undefined});

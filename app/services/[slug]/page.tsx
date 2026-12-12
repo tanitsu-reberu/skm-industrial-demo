@@ -14,6 +14,7 @@ import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/structured-data";
 import { formatMoney } from "@/lib/utils";
 import { serviceSeo } from "@/lib/seo";
 import { serviceGuide } from "@/lib/service-guides";
+import { serviceContent } from "@/lib/service-content";
 import { articles } from "@/lib/articles";
 
 export const dynamicParams = true;
@@ -65,6 +66,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   const service = await getPublicServiceBySlug(slug);
   if (!service) notFound();
   const guide = serviceGuide(service);
+  const content = serviceContent(service.slug);
   const related = (await getPublicServices()).filter(item => item.slug !== slug)
     .sort((a, b) => Number(b.category === service.category) - Number(a.category === service.category)).slice(0, 3);
 
@@ -172,6 +174,24 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             <h2 className="font-display text-2xl font-semibold">Что подготовить перед обращением</h2>
             <p className="mt-4 text-base leading-8 text-muted">{guide.prepare}</p>
             <p className="mt-3 text-base leading-8 text-muted">Необязательно знать все технические параметры: укажите, что известно, и опишите задачу. <Link href="/contacts" className="focus-ring text-white underline underline-offset-4">Контакты и реквизиты СКМ</Link>.</p>
+          </div>
+        </section>
+        <section className="mt-10 grid gap-5 md:grid-cols-2" aria-label="Выполнение и приёмка работ">
+          <div className="rounded-lg border border-border bg-card p-5 sm:p-6 md:col-span-2">
+            <h2 className="font-display text-2xl font-semibold">Границы работ и согласование сметы</h2>
+            <p className="mt-4 text-base leading-8 text-muted">{content.boundaries}</p>
+          </div>
+          <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
+            <h2 className="font-display text-2xl font-semibold">Порядок выполнения</h2>
+            <ol className="mt-4 list-decimal space-y-3 pl-5 text-base leading-7 text-muted">
+              {content.sequence.map(item => <li key={item}>{item}</li>)}
+            </ol>
+          </div>
+          <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
+            <h2 className="font-display text-2xl font-semibold">Что проверить при приёмке</h2>
+            <ul className="mt-4 list-disc space-y-3 pl-5 text-base leading-7 text-muted">
+              {content.acceptance.map(item => <li key={item}>{item}</li>)}
+            </ul>
           </div>
         </section>
         <section className="mt-10" aria-labelledby="service-questions">

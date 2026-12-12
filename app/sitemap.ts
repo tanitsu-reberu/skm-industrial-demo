@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublicServices } from "@/lib/services-db";
 import { articles } from "@/lib/articles";
+import { latestValidModifiedAt, serviceContentModifiedAt } from "@/lib/service-content";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly",
       priority: 0.3,
     },
-    ...services.map((service) => ({
-      url: `${baseUrl}/services/${service.slug}`,
-      ...(service.updatedAt && Number.isFinite(Date.parse(service.updatedAt)) ? { lastModified: new Date(service.updatedAt) } : {}),
-      changeFrequency: "monthly" as const,
-      priority: 0.75,
-    })),
+    ...services.map((service) => {
+      const lastModified = latestValidModifiedAt(service.updatedAt, serviceContentModifiedAt(service.slug));
+      return {
+        url: `${baseUrl}/services/${service.slug}`,
+        ...(lastModified ? { lastModified } : {}),
+        changeFrequency: "monthly" as const,
+        priority: 0.75,
+      };
+    }),
   ];
 }

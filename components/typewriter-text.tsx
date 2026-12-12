@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/components/use-reduced-motion";
 
@@ -28,7 +28,8 @@ export function TypewriterText({
   showCursor = true,
   className,
 }: TypewriterTextProps) {
-  const graphemes = segmentGraphemes(text);
+  // Timer renders only reveal another prefix; segment again only when text changes.
+  const graphemes = useMemo(() => segmentGraphemes(text), [text]);
   const total = graphemes.length;
   const containerRef = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
