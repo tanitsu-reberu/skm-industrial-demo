@@ -148,6 +148,19 @@ test('natural boundary stream reaches all service and home FAQ roofs without dir
   }
 });
 
+test('FAQ boundary routing prioritizes missed roofs over roofs already reached',()=>{
+  const w=world(),buttons=[180,280,380].map(top=>{
+    const el=new w.Element(top,600,20);el.tagName='BUTTON';el.box.height=56;
+    el.dataset.snowSurface='faq';el.computed.position='relative';el.parentElement=w.document.body;return el;
+  });
+  w.setNodes(buttons);const s=w.surface();w.time(1000);s.refresh(1000,0);
+  assert(s.land(50,177,182,1,1000));
+  for(let i=0;i<8;i++)assert.notEqual(s.nextBoundaryTarget().top,180,'successful upper roof must yield to both missed roofs');
+  assert(s.land(50,277,282,1,1000));
+  for(let i=0;i<8;i++)assert.equal(s.nextBoundaryTarget().top,380,'last missed roof keeps priority until a real landing');
+  s.destroy();
+});
+
 test('closed answer masks cannot erase lower FAQ roofs; partial opening clips only visible text',()=>{
   const w=world(),clip=new w.Element(170,600,0),paragraph=new w.Element(170,600,0);
   clip.box.height=0;clip.computed.overflow='hidden';paragraph.box.height=350;paragraph.tagName='P';paragraph.parentElement=clip;

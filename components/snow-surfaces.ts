@@ -1288,7 +1288,11 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       const candidates = activeRecords.filter(rec => rec.element.dataset.snowSurface === "faq" &&
         rec.state.phase === "eligible" && landingStates.includes(rec.state) && rec.visibleArea > 0);
       if (!candidates.length) return null;
-      const target = candidates[boundaryCursor++ % candidates.length].state;
+      // Share actual landings, not just attempted trajectories. A roof missed
+      // by sway or a full particle pool must not keep losing its next turn.
+      const fewestLandings = Math.min(...candidates.map(rec => rec.landings));
+      const waiting = candidates.filter(rec => rec.landings === fewestLandings);
+      const target = waiting[boundaryCursor++ % waiting.length].state;
       const previousTop = candidates.reduce((top, rec) => rec.state.top < target.top
         ? Math.max(top, rec.state.top) : top, 0);
       return { left: target.left, top: target.top, width: target.width, previousTop };
