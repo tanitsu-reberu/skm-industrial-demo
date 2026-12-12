@@ -16,9 +16,9 @@ export default function UsefulPage() {
     <h1 className="mt-5 max-w-4xl font-display text-3xl font-semibold leading-tight sm:text-5xl">Вентиляция и холодоснабжение: полезные материалы</h1>
     <p className="mt-5 max-w-3xl text-base leading-8 text-muted">Как описать неисправность и подготовиться к диагностике. Материалы для эксплуатации коммерческих и промышленных объектов; конкретный порядок обслуживания определяется документацией оборудования.</p>
     <div className="mt-8 grid gap-5 md:grid-cols-3">{articles.map(article => <article key={article.slug} data-snow-surface="card" className="smooth-card rounded-lg border border-border bg-card p-6">
-      <h2 className="font-display text-xl font-semibold leading-8"><Link href={`/polezno/${article.slug}`} prefetch={false} className="focus-ring hover:underline">{article.title}</Link></h2>
+      <h2 className="font-display text-xl font-semibold leading-8"><a href={`/polezno/${article.slug}`} className="focus-ring hover:underline">{article.title}</a></h2>
       <p className="mt-4 text-base leading-7 text-muted">{article.description}</p>
-      <Link href={`/polezno/${article.slug}`} prefetch={false} className="focus-ring mt-4 inline-flex min-h-11 items-center underline underline-offset-4">Читать материал</Link>
+      <a href={`/polezno/${article.slug}`} className="focus-ring mt-4 inline-flex min-h-11 items-center underline underline-offset-4">Читать материал</a>
     </article>)}</div>
     <Link href="/services" className="focus-ring mt-8 inline-flex min-h-11 items-center underline underline-offset-4">Все услуги СКМ в Москве и Московской области</Link>
   </main>;

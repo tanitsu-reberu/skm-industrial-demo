@@ -104,6 +104,28 @@ function world({width=1000,height=800,local=true,reduced=false,flags={},offset=0
 function approx(a,b,tol=0.0001){assert(Number.isFinite(a));assert(Math.abs(a-b)<tol,`${a} != ${b}`);}
 function seed(w,s) {w.time(1000);s.refresh(1000,0);assert(s.land(50,97,102,1,1000));approx(s.getLedger().in,5);}
 
+test('closed answer masks cannot erase lower FAQ roofs; partial opening clips only visible text',()=>{
+  const w=world(),clip=new w.Element(170,600,0),paragraph=new w.Element(170,600,0);
+  clip.box.height=0;clip.computed.overflow='hidden';paragraph.box.height=350;paragraph.tagName='P';paragraph.parentElement=clip;
+  const buttons=[100,300,500].map(top=>{const el=new w.Element(top,600,0);el.tagName='BUTTON';el.box.height=56;el.computed.position='relative';el.parentElement=w.document.body;return el;});
+  w.setNodes(buttons);w.setMasks([paragraph]);
+  const original=w.document.querySelectorAll;
+  w.document.querySelectorAll=selector=>selector.startsWith('input, textarea, select, img, picture')?[paragraph]:original(selector);
+  const geometry=w.load('components/snow-surfaces.ts').createWinterGeometryCache();
+  geometry.begin(0,true);assert.equal(geometry.visibleRect(paragraph),null);
+  clip.box.height=45;geometry.begin(1,true);const visible=geometry.visibleRect(paragraph);
+  approx(visible.top,170);approx(visible.bottom,215);approx(visible.height,45);
+  clip.box.height=0;geometry.begin(2,true);assert.equal(geometry.visibleRect(paragraph),null);
+  const s=w.surface();w.time(1000);s.refresh(1000,0);
+  for(const top of [100,300,500])assert(s.land(50,top-3,top+2,1,1000));
+  const mass=s.getLedger().stored;w.paths.length=0;s.drawPowder(w.context,0,1000);
+  for(const button of buttons)assert(button.children?.some(child=>child.hasAttribute('data-snow-cap')),'every question retains its own painted pile');
+  assert(!w.paths.some(p=>p.kind==='clip'&&p.rule==='evenodd'&&p.path.some(v=>v[0]==='rect'&&v[2]===170&&v[4]===350)),'hidden paragraph must not mask lower piles');
+  s.clipProtected(w.context,1000,800);
+  assert(!w.paths.some(p=>p.kind==='clip'&&p.rule==='evenodd'&&p.path.some(v=>v[0]==='rect'&&v[2]===170&&v[4]===350)));
+  approx(s.getLedger().stored,mass);s.destroy();
+});
+
 test('accordion layout transitions refresh sibling roofs until every layout property ends or cancels',()=>{
   const w=world(),panel=new w.Element(),sibling=new w.Element(300),outside=new w.Element(500);
   const geometry=w.load('components/snow-surfaces.ts').createWinterGeometryCache();

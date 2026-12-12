@@ -74,6 +74,28 @@ export function createWinterGeometryCache() {
       if (!dx && !dy) return cached.box;
       return { x: cached.box.left - dx, y: cached.box.top - dy, width: cached.box.width, height: cached.box.height, left: cached.box.left - dx, right: cached.box.right - dx, top: cached.box.top - dy, bottom: cached.box.bottom - dy } as DOMRect;
     },
+    visibleRect(element: Element): { left: number; top: number; right: number; bottom: number; width: number; height: number } | null {
+      const box = this.rect(element);
+      const own = style(element);
+      if (own.visibility === "hidden" || own.visibility === "collapse") return null;
+      let left = Math.max(0, box.left), top = Math.max(0, box.top);
+      let right = Math.min(window.innerWidth, box.right), bottom = Math.min(window.innerHeight, box.bottom);
+      let node: Element | null = element;
+      for (let depth = 0; node && node !== document.body && depth < 32; depth++, node = node.parentElement) {
+        const css = style(node);
+        if (css.display === "none" || Number(css.opacity) === 0) return null;
+        if (node !== element) {
+          const clipX = /(hidden|clip|auto|scroll)/.test(css.overflowX || css.overflow || "");
+          const clipY = /(hidden|clip|auto|scroll)/.test(css.overflowY || css.overflow || "");
+          if (clipX || clipY) {
+            const clip = this.rect(node);
+            if (clipX) { left = Math.max(left, clip.left); right = Math.min(right, clip.right); }
+            if (clipY) { top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom); }
+          }
+        }
+      }
+      return right > left && bottom > top ? { left, top, right, bottom, width: right - left, height: bottom - top } : null;
+    },
     begin(now: number, full: boolean) {
       if (full) { rects.clear(); styles.clear(); }
       if (now === lastBatch && !full) return;
@@ -1219,9 +1241,9 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       }
       // The exterior of a nested CTA belongs to that CTA's scene. Its header
       // or wrapping anchor must not erase the actual released chunks either.
-      const rects = protectedElements.filter(element => !source || element === source || !element.contains?.(source)).map((element) => geometry.rect(element));
+      const rects = protectedElements.filter(element => !source || element === source || !element.contains?.(source)).map((element) => geometry.visibleRect(element));
       for (const box of rects) {
-        if (box.width <= 0 || box.height <= 0) continue;
+        if (!box) continue;
         context.beginPath();
         context.rect(0, 0, width, height);
         // Content starts below the external top-edge pile.
@@ -1401,7 +1423,8 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         // occlude piles. The roof itself follows the rounded external contour.
         for (const element of contentElements) {
           if (element === rec.element || element.contains?.(rec.element)) continue;
-          const box = geometry.rect(element);
+          const box = geometry.visibleRect(element);
+          if (!box) continue;
           if (box.right < s.left || box.left > s.left + s.width || box.top > s.top + s.borderRadius || box.bottom < s.top - s.maxHeight) continue;
           context.beginPath(); context.rect(0, 0, window.innerWidth, window.innerHeight);
           context.rect(box.left, box.top, box.width, box.height); context.clip("evenodd");

@@ -51,7 +51,7 @@ export default async function UsefulArticle({params}:{params:Promise<{slug:strin
         <ul className="mt-2">{article.sources.map(source=><li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer" className="focus-ring inline-flex min-h-11 items-center underline underline-offset-4">{source.title}</a></li>)}</ul>
       </section>
       <section className="mt-9" aria-label="Ещё материалы"><h2 className="font-display text-2xl font-semibold">Ещё материалы</h2>
-        <ul className="mt-3 space-y-2">{articles.filter(item=>item.slug!==article.slug).map(item=><li key={item.slug}><Link href={`/polezno/${item.slug}`} prefetch={false} className="focus-ring inline-flex min-h-11 items-center underline underline-offset-4">{item.title}</Link></li>)}</ul>
+        <ul className="mt-3 space-y-2">{articles.filter(item=>item.slug!==article.slug).map(item=><li key={item.slug}><a href={`/polezno/${item.slug}`} className="focus-ring inline-flex min-h-11 items-center underline underline-offset-4">{item.title}</a></li>)}</ul>
       </section>
     </article>
   </main>;

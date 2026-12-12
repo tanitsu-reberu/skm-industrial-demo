@@ -243,7 +243,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             <ul className="mt-5 grid auto-rows-fr gap-4 md:grid-cols-2">
               {usefulArticles.map(article => (
                 <li key={article.slug} className="min-w-0">
-                  <Link href={`/polezno/${article.slug}`} prefetch={false}
+                  <a href={`/polezno/${article.slug}`}
                     className="focus-ring smooth-card group relative flex h-full flex-col rounded-lg border border-border bg-card p-5 sm:p-6">
                     <span className="text-sm text-muted">Практический материал</span>
                     <h3 className="mt-3 font-display text-lg font-semibold leading-7 text-white">{article.title}</h3>
@@ -252,7 +252,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                       Читать материал
                       <ArrowUpRight aria-hidden="true" className="h-5 w-5 shrink-0 text-primary transition-transform duration-200 ease-premium motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" />
                     </span>
-                  </Link>
+                  </a>
                 </li>
               ))}
             </ul>
