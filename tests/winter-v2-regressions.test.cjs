@@ -104,6 +104,41 @@ function world({width=1000,height=800,local=true,reduced=false,flags={},offset=0
 function approx(a,b,tol=0.0001){assert(Number.isFinite(a));assert(Math.abs(a-b)<tol,`${a} != ${b}`);}
 function seed(w,s) {w.time(1000);s.refresh(1000,0);assert(s.land(50,97,102,1,1000));approx(s.getLedger().in,5);}
 
+test('accordion layout transitions refresh sibling roofs until every layout property ends or cancels',()=>{
+  const w=world(),panel=new w.Element(),sibling=new w.Element(300),outside=new w.Element(500);
+  const geometry=w.load('components/snow-surfaces.ts').createWinterGeometryCache();
+  geometry.begin(0,true);geometry.rect(sibling);geometry.rect(outside);
+  geometry.motion({type:'transitionrun',target:panel,propertyName:'grid-template-rows'},10);
+  for(let i=1;i<=5;i++) {
+    sibling.box.top+=8;outside.box.top+=8;geometry.begin(10+i*16,false);
+    approx(geometry.rect(sibling).top,sibling.box.top);approx(geometry.rect(outside).top,outside.box.top);
+  }
+  geometry.motion({type:'transitionrun',target:panel,propertyName:'height'},100);
+  geometry.motion({type:'transitionend',target:panel,propertyName:'grid-template-rows'},110);
+  geometry.begin(111,false);sibling.box.top+=10;geometry.begin(120,false);
+  approx(geometry.rect(sibling).top,sibling.box.top);
+  geometry.motion({type:'transitioncancel',target:panel,propertyName:'height'},130);
+  geometry.begin(131,false);geometry.rect(sibling);w.resetReads();geometry.begin(147,false);geometry.rect(sibling);
+  assert.equal(w.rectReads.size,0,'idle cache resumes after cancellation');
+  geometry.clear();
+});
+
+test('a positioned FAQ roof carries its cap through sibling reflow without another JS paint',()=>{
+  const w=world(),section=new w.Element(50,900,0),button=new w.Element(300,600,20);
+  section.computed.transform='matrix(1,0,0,1,0,0)';section.parentElement=w.document.body;
+  button.tagName='BUTTON';button.dataset.snowSurface='control';button.computed.position='relative';button.parentElement=section;
+  w.setNodes([button]);const s=w.surface();w.time(1000);s.refresh(1000,0);
+  assert(s.land(50,297,302,1,1000));s.drawPowder(w.context,0,1000);
+  const cap=button.children?.find(el=>el.hasAttribute('data-snow-cap'));assert(cap,'cap must be attached to the question button');
+  const localTop=parseFloat(cap.style.top),mass=s.getLedger().stored;
+  for(const shift of [80,-40,120,-160]) {
+    button.box.top+=shift;
+    approx(parseFloat(cap.style.top),localTop);assert.equal(cap.parentElement,button);
+    approx(s.getLedger().stored,mass);
+  }
+  s.destroy();
+});
+
 test('flags default off and all four combinations select actual v1/v2 hat and snowfall implementations',()=>{
   const def=world();assert.deepEqual({...def.load('lib/winter-config.ts').getWinterFeatureFlags()},{winterHatV2:false,winterPhysicsV2:false});
   for(const hat of [0,1]) for(const physics of [0,1]) {

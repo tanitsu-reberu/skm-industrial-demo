@@ -89,7 +89,7 @@ export function createSnowSurfacesV1(enabled: boolean, reduced: boolean) {
     // measurements on each wind-driven hat transition.
     if (typeof Element !== 'undefined' && event.target instanceof Element && event.target.closest('.winter-hat')) return;
     const property = (event as TransitionEvent).propertyName;
-    if (property && !['transform', 'opacity', 'height', 'width'].includes(property)) return;
+    if (property && !['transform', 'opacity', 'height', 'width', 'grid-template-rows', 'grid-template-columns'].includes(property)) return;
     dirty = true; measuredAt = -1000;
     geometry.motion(event, performance.now());
   };

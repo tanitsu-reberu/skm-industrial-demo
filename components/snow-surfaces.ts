@@ -34,6 +34,7 @@ export function createWinterGeometryCache() {
   const rects = new Map<Element, { box: DOMRect; x: number; y: number; dynamic: boolean }>();
   const styles = new Map<Element, CSSStyleDeclaration>();
   const moving = new Map<Element, number>();
+  const layoutMoving = new Map<Element, Map<string, number>>();
   let lastBatch = -Infinity, reads = 0;
   const style = (element: Element): CSSStyleDeclaration => {
     let value = styles.get(element);
@@ -77,6 +78,16 @@ export function createWinterGeometryCache() {
       if (full) { rects.clear(); styles.clear(); }
       if (now === lastBatch && !full) return;
       lastBatch = now;
+      // Changing an answer's grid/height moves following siblings and whole
+      // sections, not only descendants of the transitioning element. Refresh
+      // their layout boxes for the duration of that transition, once per batch.
+      if (layoutMoving.size) {
+        rects.clear();
+        for (const [element, properties] of layoutMoving) {
+          for (const [property, until] of properties) if (now >= until) properties.delete(property);
+          if (!properties.size || element.isConnected === false) layoutMoving.delete(element);
+        }
+      }
       for (const [root, until] of moving) {
         for (const element of rects.keys()) if (affected(root, element)) rects.delete(element);
         for (const element of styles.keys()) if (affected(root, element)) styles.delete(element);
@@ -92,10 +103,17 @@ export function createWinterGeometryCache() {
       if (typeof Element !== "undefined" && event.target instanceof Element) {
         if (moving.size >= 256 && !moving.has(event.target)) moving.delete(moving.keys().next().value!);
         moving.set(event.target, /end|cancel/.test(event.type) ? now : Infinity);
+        const property = (event as TransitionEvent).propertyName;
+        if (["height", "width", "grid-template-rows", "grid-template-columns"].includes(property)) {
+          if (layoutMoving.size >= 256 && !layoutMoving.has(event.target)) layoutMoving.delete(layoutMoving.keys().next().value!);
+          const properties = layoutMoving.get(event.target) ?? new Map<string, number>();
+          properties.set(property, /end|cancel/.test(event.type) ? now : Infinity);
+          layoutMoving.set(event.target, properties);
+        }
       }
       lastBatch = -Infinity;
     },
-    clear() { rects.clear(); styles.clear(); moving.clear(); },
+    clear() { rects.clear(); styles.clear(); moving.clear(); layoutMoving.clear(); },
   };
 }
 
@@ -566,7 +584,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
   const onMotion = (event: Event) => {
     if (typeof Element !== "undefined" && event.target instanceof Element && event.target.closest(".winter-hat")) return;
     const property = (event as TransitionEvent).propertyName;
-    if (property && !["transform", "translate", "scale", "opacity", "height", "width"].includes(property)) return;
+    if (property && !["transform", "translate", "scale", "opacity", "height", "width", "grid-template-rows", "grid-template-columns"].includes(property)) return;
     dirty = true;
     measuredAt = -1000;
     motionUntil = performance.now() + 700;

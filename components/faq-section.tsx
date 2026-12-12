@@ -52,7 +52,7 @@ export function FaqSection({
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpenIndex(isOpen ? null : index)}
-                  className="focus-ring flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-lg px-5 py-4 text-left text-base font-semibold text-white transition-colors duration-150 hover:bg-surface/40"
+                  className="focus-ring relative flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-lg px-5 py-4 text-left text-base font-semibold text-white transition-colors duration-150 hover:bg-surface/40"
                 >
                   <span>{item.question}</span>
                   <span
