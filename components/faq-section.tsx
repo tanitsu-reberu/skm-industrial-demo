@@ -6,21 +6,33 @@ import { Badge } from "@/components/ui/badge";
 import { faqItems } from "@/lib/faq";
 import { cn } from "@/lib/utils";
 
-export function FaqSection() {
+type FaqSectionProps = {
+  items?: readonly { question: string; answer: string }[];
+  title?: string;
+  embedded?: boolean;
+  headingId?: string;
+};
+
+export function FaqSection({
+  items = faqItems,
+  title = "Отвечаем на вопросы клиентов",
+  embedded = false,
+  headingId,
+}: FaqSectionProps = {}) {
   const baseId = useId();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
-    <div id="faq" className="section-shell scroll-mt-24">
-      <div className="mx-auto max-w-3xl">
-        <div className="text-center">
+    <div id={embedded ? undefined : "faq"} className={embedded ? undefined : "section-shell scroll-mt-24"}>
+      <div className={embedded ? undefined : "mx-auto max-w-3xl"}>
+        <div className={embedded ? undefined : "text-center"}>
           <Badge>Частые вопросы</Badge>
-          <h2 className="mt-4 font-display text-3xl font-semibold text-white sm:text-4xl">
-            <TypewriterText text="Отвечаем на вопросы клиентов" delayMs={90} triggerOnView />
+          <h2 id={headingId} className="mt-4 font-display text-3xl font-semibold text-white sm:text-4xl">
+            <TypewriterText text={title} delayMs={90} triggerOnView />
           </h2>
         </div>
         <div className="skm-accordion-list mt-8 grid gap-3">
-          {faqItems.map((item, index) => {
+          {items.map((item, index) => {
             const isOpen = openIndex === index;
             const panelId = `${baseId}-panel-${index}`;
             const triggerId = `${baseId}-trigger-${index}`;
@@ -73,7 +85,7 @@ export function FaqSection() {
         </div>
         <noscript>
           <div className="mt-8 grid gap-3">
-            {faqItems.map((item) => (
+            {items.map((item) => (
               <details key={item.question} className="rounded-lg border border-border bg-card open:border-primary/60">
                 <summary className="focus-ring min-h-14 cursor-pointer rounded-lg px-5 py-4 text-base font-semibold text-white">{item.question}</summary>
                 <p className="px-5 pb-5 text-base leading-7 text-muted">{item.answer}</p>

@@ -273,6 +273,40 @@ test('FAQ closed regions are inert/AX-hidden, opened region is exposed, and nosc
   host.unmount();
 });
 
+test('service FAQ shares home interactions, preserves service answers and closes the previous question', () => {
+  const host = runtime();
+  const items = [
+    { question: 'Drainage fixture?', answer: 'Drainage acceptance fixture.' },
+    { question: 'Scope fixture?', answer: 'Agreed scope fixture.' },
+  ];
+  host.mount(host.load('components/faq-section.tsx').FaqSection, {
+    items, title: 'Service fixture', headingId: 'service-questions', embedded: true,
+  });
+  const triggers = () => nodes(host.tree).filter(node => node.type === 'button');
+  const regions = () => nodes(host.tree).filter(node => node.props.role === 'region');
+  assert.equal(triggers().length, items.length);
+  assert.equal(host.tree.props.id, undefined, 'Embedded FAQ must not introduce the home #faq anchor');
+  assert(nodes(host.tree).some(node => node.type === 'h2' && node.props.id === 'service-questions'));
+  for (let index = 0; index < items.length; index++) {
+    assert.equal(triggers()[index].props.type, 'button');
+    assert.equal(triggers()[index].props['aria-controls'], regions()[index].props.id);
+    assert.equal(regions()[index].props['aria-labelledby'], triggers()[index].props.id);
+  }
+  host.act(() => triggers()[0].props.onClick());
+  assert.equal(regions()[0].props.inert, false);
+  host.act(() => triggers()[1].props.onClick());
+  assert.equal(regions()[0].props.inert, true);
+  assert.equal(regions()[1].props.inert, false);
+  host.act(() => triggers()[1].props.onClick());
+  assert(regions().every(node => node.props.inert && node.props['aria-hidden']));
+  const fallback = nodes(host.tree).find(node => node.type === 'noscript');
+  const details = nodes(fallback).filter(node => node.type === 'details');
+  assert.equal(details.length, items.length);
+  assert.deepEqual(nodes(fallback).filter(node => node.type === 'p').map(node => node.props.children), items.map(item => item.answer));
+  host.unmount();
+  assert.equal(host.tasks.size, 0);
+});
+
 test('route progress ignores modifiers/external links and clears all delayed work on unmount', () => {
   const host = runtime();
   host.mount(host.load('components/route-progress.tsx').RouteProgress);

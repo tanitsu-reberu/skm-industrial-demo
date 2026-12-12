@@ -8,10 +8,12 @@ export function AnimatedSection({
   children,
   className,
   delay = 0,
+  ariaLabel,
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
+  ariaLabel?: string;
 }) {
   const ref = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
@@ -51,6 +53,7 @@ export function AnimatedSection({
   return (
     <section
       ref={ref}
+      aria-label={ariaLabel}
       data-reveal={reveal}
       onFocusCapture={() => setReveal("visible")}
       style={delay ? { transitionDelay: `${delay}ms` } : undefined}
