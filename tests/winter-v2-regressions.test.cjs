@@ -72,6 +72,7 @@ function world({width=1000,height=800,local=true,reduced=false,flags={},offset=0
     const code=ts.transpileModule(sourceOverrides[file]??fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
     const req=name=>{
       if(Object.hasOwn(overrides,name))return overrides[name];
+      if(name.startsWith('.'))return load(path.relative(root,path.resolve(root,path.dirname(file),name+'.ts')));
       if(name.startsWith('@/')) {
         const base=name.slice(2), loaded=load(['.ts','.tsx'].map(ext=>base+ext).find(f=>fs.existsSync(path.join(root,f))));
         const factory=base==='components/snow-surfaces'?'createSnowSurfaces':base==='components/snow-surfaces-v1'?'createSnowSurfacesV1':null;

@@ -1,43 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { createHatMotion } from "./winter-hat/hat-motion";
 
 type WinterBrandProps = {
   children: ReactNode;
 };
 
 /**
- * Wraps the header brand link to drive smooth follow-through inertia on mouseleave
- * and spring release pop on pointerup without interfering with navigation or focus.
+ * Wraps the header brand link and gives the hat its physics.
+ *
+ * v1 used two timers and two CSS classes (settling / popping) that restarted keyframes from a
+ * fixed pose. v2 attaches one controller that feeds hover, leave, press, release, focus, touch,
+ * scroll and wind into the same springs, so every transition continues from the current pose.
+ * Navigation and focus handling stay untouched: only pointer listeners are added, none prevent default.
  */
 export function WinterBrand({ children }: WinterBrandProps) {
-  const [phase, setPhase] = useState<"idle" | "settling" | "popping">("idle");
-  const timerRef = useRef<number | null>(null);
+  const ref = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const trigger = (next: "settling" | "popping", durationMs: number) => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    setPhase(next);
-    timerRef.current = window.setTimeout(() => {
-      setPhase("idle");
-      timerRef.current = null;
-    }, durationMs);
-  };
+    const el = ref.current;
+    if (!el || !el.querySelector(".winter-hat-cap")) return;
+    const motion = createHatMotion(el);
+    return () => motion.destroy();
+  }, [children]);
 
   return (
     <Link
+      ref={ref}
       href="/"
-      onPointerLeave={() => trigger("settling", 550)}
-      onPointerUp={() => trigger("popping", 360)}
-      className={`winter-brand relative flex shrink-0 items-center transition-transform duration-200 ease-premium hover:scale-[1.07] active:scale-[0.95]${
-        phase === "settling" ? " winter-brand-settling" : phase === "popping" ? " winter-brand-popping" : ""
-      }`}
+      className="winter-brand relative flex shrink-0 items-center"
       aria-label="На главную"
     >
       {children}
