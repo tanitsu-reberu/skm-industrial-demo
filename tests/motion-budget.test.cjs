@@ -19,6 +19,7 @@ function load(file, mocks, globals) {
 
 function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=false,screenHeight=height}={}) {
   let paints=0, next=0, buffers=0, canvasWidth=0, canvasHeight=0;
+  let refs=0;
   const effects=[], frames=new Map(), listeners={};
   const ctx=new Proxy({clearRect(){paints++;},createRadialGradient(){return {addColorStop(){}};}}, {get:(target,key)=>target[key] ?? (()=>{})});
   const canvas={get width(){return canvasWidth;},set width(value){canvasWidth=value;buffers++;},get height(){return canvasHeight;},set height(value){canvasHeight=value;buffers++;},style:{},getContext:()=>ctx};
@@ -31,7 +32,8 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=fa
   const physics = load('lib/snow-physics.ts',{}, {Math, Float32Array});
   const ledger = physics.createMassLedger();
   const {SnowfallV2:Snowfall}=load('components/snowfall.tsx',{
-    react:{useRef:()=>({current:canvas}),useEffect:fn=>effects.push(fn)},
+    // SnowfallV2 calls useRef twice: canvasRef first, then the live-scene handle (setLevel).
+    react:{useRef:()=>(refs++===0?{current:canvas}:{current:null}),useEffect:fn=>effects.push(fn)},
     '@/components/snowfall-v1':{},
     // This raster/timing fixture has no DOM roofs or dialog. Supply the actual
     // controller contract, including its page/contact context and mass ledger.
@@ -46,7 +48,7 @@ function snow({reduced=false,hidden=false,width=1920,height=1080,dpr=2,coarse=fa
     '@/lib/winter-scene-bus':winterBus,
     'next/navigation':{usePathname:()=> '/'},'@/components/use-reduced-motion':{useReducedMotion:()=>reduced},
   },{window,document,Math});
-  Snowfall({intensity:80});const cleanup=effects[0]();
+  Snowfall({intensity:80});effects[0]();const cleanup=effects[1]();
   return {canvas,document,window,listeners,frames,cleanup,paints:()=>paints,buffers:()=>buffers,
     tick(time){const active=[...frames];frames.clear();for(const [,fn] of active)fn(time);}};
 }

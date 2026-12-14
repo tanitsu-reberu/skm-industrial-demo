@@ -165,6 +165,19 @@ export default async function HomePage() {
               </Button>
             </div>
             <PopularServicesGrid services={services.slice(0, 3)} />
+            {/* SEO: every service is one click from the home page (previously only three were linked). */}
+            <nav data-no-snow aria-label="Все услуги" className="mt-8 border-t border-border pt-6">
+              <p className="text-sm font-medium text-white">Все направления работ</p>
+              <ul className="mt-2 grid gap-x-6 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {services.map((service) => (
+                  <li key={service.slug}>
+                    <Link href={`/services/${service.slug}`} className="flex min-h-11 items-center text-muted underline-offset-4 transition-colors hover:text-white hover:underline">
+                      {service.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </div>
         </AnimatedSection>
 
