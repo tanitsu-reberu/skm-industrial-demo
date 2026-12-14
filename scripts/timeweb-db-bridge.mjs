@@ -31,6 +31,29 @@ function connect(client, options) {
   });
 }
 
+// A healthy SSH transport can still leave an individual channel request
+// unanswered. Keep the cached bridge from remaining pending indefinitely.
+function openChannel(client, request) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      clearTimeout(timer);
+      for (const event of ["close", "end", "error"]) client.removeListener(event, unavailable);
+    };
+    const finish = (error, channel) => {
+      if (settled) { channel?.destroy(); return; }
+      settled = true;
+      cleanup();
+      if (error || !channel) { channel?.destroy(); reject(new Error("SSH channel unavailable")); }
+      else resolve(channel);
+    };
+    const unavailable = () => finish(new Error("SSH session unavailable"));
+    const timer = setTimeout(unavailable, 9_000);
+    for (const event of ["close", "end", "error"]) client.once(event, unavailable);
+    try { request(finish); } catch { unavailable(); }
+  });
+}
+
 export async function startDatabaseBridge() {
   const jumpConfig = {
     ...credentials("SKM_DB_JUMP", "skm-admin-jump"),
@@ -39,6 +62,13 @@ export async function startDatabaseBridge() {
   };
   const databaseConfig = credentials("SKM_DB_HOME", "skm-site-db");
   let current;
+  let lastFailureLog = 0;
+  const reportFailure = () => {
+    const now = Date.now();
+    if (now - lastFailureLog < 30_000) return;
+    lastFailureLog = now;
+    console.warn("[db-bridge] Authenticated database channel unavailable; reconnect pending.");
+  };
 
   async function establish() {
     const jump = new ssh2.Client();
@@ -53,10 +83,8 @@ export async function startDatabaseBridge() {
     };
     try {
       await connect(jump, jumpConfig);
-      const stream = await new Promise((resolve, reject) => {
-        jump.forwardOut("127.0.0.1", 0, "127.0.0.1", 22220,
-          (error, channel) => error ? reject(error) : resolve(channel));
-      });
+      const stream = await openChannel(jump, callback =>
+        jump.forwardOut("127.0.0.1", 0, "127.0.0.1", 22220, callback));
       await connect(home, { ...databaseConfig, sock: stream });
       jump.once("close", reset);
       home.once("close", reset);
@@ -84,28 +112,22 @@ export async function startDatabaseBridge() {
 
   const server = createServer(async socket => {
     socket.on("error", () => socket.destroy());
+    let connection;
     try {
-      const connection = await databaseConnection();
+      connection = await databaseConnection();
       const { home } = connection;
       if (socket.destroyed) return;
-      home.exec("postgresql", (error, channel) => {
-        if (error) {
-          connection.close();
-          socket.destroy();
-          return;
-        }
-        if (socket.destroyed) {
-          channel.destroy();
-          return;
-        }
-        channel.on("error", () => socket.destroy());
-        channel.once("close", () => socket.destroy());
-        socket.once("close", () => channel.destroy());
-        channel.stderr.resume();
-        socket.pipe(channel);
-        channel.pipe(socket);
-      });
+      const channel = await openChannel(home, callback => home.exec("postgresql", callback));
+      if (socket.destroyed) { channel.destroy(); return; }
+      channel.on("error", () => socket.destroy());
+      channel.once("close", () => socket.destroy());
+      socket.once("close", () => channel.destroy());
+      channel.stderr.resume();
+      socket.pipe(channel);
+      channel.pipe(socket);
     } catch {
+      reportFailure();
+      connection?.close();
       socket.destroy();
     }
   });
@@ -117,5 +139,12 @@ export async function startDatabaseBridge() {
     server.close();
     throw error;
   }
+  // Re-establish SSH after the network returns, even without visitor traffic.
+  // Only authenticate the transport here: never replay SQL or request bodies.
+  const reconnect = setInterval(() => {
+    void databaseConnection().catch(reportFailure);
+  }, 15_000);
+  reconnect.unref?.();
+  server.once("close", () => clearInterval(reconnect));
   return server;
 }

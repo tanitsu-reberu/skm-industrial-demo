@@ -24,12 +24,14 @@ test('leader sets bounded private-session timeouts; expired idle advisory holder
  const f=await fixture(t);if(!f)return;
  const stale=await f.pool.connect();const oldPid=stale.processID;
  const ended=new Promise(resolve=>stale.once('end',resolve));stale.on('error',()=>{});
- await stale.query("SET idle_session_timeout='150ms'; SELECT pg_advisory_lock(57065081)");
+ // Leave time for the replacement's setup queries even through an isolated
+ // SSH fixture. At 150 ms the old holder could expire before the first try.
+ await stale.query("SET idle_session_timeout='3s'; SELECT pg_advisory_lock(57065081)");
 
  let leader,waits=0,started=false;const controller=new AbortController();
  const store={...f.store,pool:{async connect(){leader=await f.pool.connect();return leader;}}};
  try{await runTelegramWorker(store,{signal:controller.signal,sleep:async()=>{
-  assert.ok(++waits<40);await new Promise(resolve=>setTimeout(resolve,50));
+  assert.ok(++waits<180);await new Promise(resolve=>setTimeout(resolve,50));
  },apiFactory:async()=>{
   started=true;
   assert.equal((await leader.query('SHOW idle_session_timeout')).rows[0].idle_session_timeout,'55s');

@@ -1,0 +1,32 @@
+.skm-reading h1 + p { animation-delay: 75ms }
+.skm-reading p:has(time) { animation-delay: 150ms }
+.skm-reading nav.hero-stagger { animation-delay: 225ms }
+.skm-reading nav.hero-stagger ul { counter-reset: chapter }
+.skm-reading nav.hero-stagger a {
+  display: flex; gap: .85rem; width: 100%; padding: .5rem 0;
+  text-decoration: none; transition: color .22s;
+}
+.skm-reading nav.hero-stagger li { counter-increment: chapter }
+.skm-reading nav.hero-stagger a::before {
+  content: counter(chapter, decimal-leading-zero);
+  color: #ff686c; font-size: .8rem; font-variant-numeric: tabular-nums;
+}
+.skm-reading nav.hero-stagger a::after, .skm-reading article.smooth-card > a::after {
+  content: "→"; margin-left: auto; padding-left: .5rem; color: #ff686c;
+}
+.skm-reading nav.hero-stagger a:is(:hover,:focus-visible) { color: white }
+.skm-reading .reading-part h2::before {
+  content:""; display:block; height:2px; width:2.5rem; margin-bottom:.75rem;
+  background:var(--primary,#e10817); transform-origin:left;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .skm-reading article.smooth-card { animation: reading-arrival 580ms var(--ease-premium) backwards }
+  .skm-reading .reading-part [data-reveal=visible] h2::before { animation: reading-rule .6s var(--ease-premium) }
+  .skm-reading .reading-part:target h2 { animation: reading-target 1.4s ease-out }
+  .skm-reading nav.hero-stagger a::after, .skm-reading article.smooth-card > a::after { transition: transform .24s }
+  .skm-reading nav.hero-stagger a:is(:hover,:focus-visible)::after { transform: rotate(90deg) }
+  .skm-reading article.smooth-card:is(:hover,:focus-within) > a::after { transform: translateX(4px) }
+}
+@keyframes reading-rule { from { transform:scaleX(0) } }
+@keyframes reading-target { from {color:#ff8588} }
+@keyframes reading-arrival { from {opacity:0;translate:0 12px} }

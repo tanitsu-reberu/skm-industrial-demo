@@ -1,4 +1,4 @@
-import { stopOptionalWorker } from '../lib/telegram-core/worker.mjs';
+import { stopOptionalWorker, restartDelay } from '../lib/telegram-core/worker.mjs';
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
@@ -58,7 +58,7 @@ async function startTelegram() {
     const now = Date.now();
     telegramCrashes.push(now);
     while (telegramCrashes.length && now - telegramCrashes[0] > 600000) telegramCrashes.shift();
-    const wait = telegramCrashes.length >= 5 ? 300000 : Math.min(60000, 1000 * 2 ** (telegramCrashes.length - 1)) * (0.8 + Math.random() * 0.4);
+    const wait = restartDelay(telegramCrashes, now);
     telegramTimer = setTimeout(startTelegram, wait);
   };
   telegramChild.once("error", restart);
