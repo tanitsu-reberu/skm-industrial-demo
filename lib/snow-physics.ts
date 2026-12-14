@@ -96,6 +96,12 @@ export type ParticleV2 = {
   excludeKey?: string;
   excludeUntilY?: number;
   isAggregate?: boolean;
+  /** Ambient-layer extras (optional, so mass-carrying particles are untouched). */
+  tilt?: number;
+  tiltSpeed?: number;
+  swayAmp2?: number;
+  phase2?: number;
+  age?: number;
 };
 
 export const SIM_DT = 1 / 120;
@@ -803,8 +809,15 @@ export function snowProfileV2(
   const entryRate = level <= 0 ? 0 : Math.max(0.1, baseRate * Math.min(1.5, area / refArea) * tierFactor);
 
   const fps = degradeTier >= 3 ? (mobile ? 18 : 24) : (mobile ? 24 : 30);
+  // Ambient layer: purely decorative flakes with no mass and no collision, so
+  // visual density no longer depends on the small mass-carrying stream pool.
+  const ambientCap = mobile ? 64 : 200;
+  const ambientTier = [1, 0.75, 0.5, 0.35][Math.min(3, Math.max(0, degradeTier))];
+  const ambientCount = level <= 0 ? 0 : Math.min(ambientCap, Math.max(mobile ? 14 : 30,
+    Math.round((mobile ? 110 : 85) * (area / 1e6) * (0.3 + 0.7 * level / 40) * ambientTier)));
   return {
     mobile,
+    ambientCount,
     degradeTier,
     pixelRatio: Math.min(Math.max(1, dpr), mobile ? 1.25 : 1.75, Math.sqrt((mobile ? 900_000 : 2_500_000) / area)),
     frameInterval: 1000 / fps,
@@ -870,4 +883,72 @@ export function normalizedProfileL1(a: Float32Array, b: Float32Array): number {
   let diff = 0;
   for (let i = 0; i < n; i++) diff += Math.abs(a[i] / sa - b[i] / sb);
   return diff * 0.5;
+}
+
+
+// ---------- Pointer speed: smoothed, but never stale ----------
+export const POINTER_SPEED_TTL_MS = 150;
+
+/** Folds a new sample into the smoothed speed. A stale or missing previous value is discarded, not blended. */
+export function smoothPointerSpeed(prev: number, prevAt: number, sample: number, now: number): number {
+  if (!Number.isFinite(sample) || sample < 0) return 0;
+  if (!Number.isFinite(prev) || now - prevAt > POINTER_SPEED_TTL_MS || now < prevAt) return sample;
+  return prev + (sample - prev) * 0.35;
+}
+
+/** Hover-entry strength multiplier, 0.88 (calm or unknown) .. 1.15 (quick). Old speed counts as calm. */
+export function arrivalScale(speed: number, speedAt: number, now: number): number {
+  const fresh = Number.isFinite(speed) && now >= speedAt && now - speedAt <= POINTER_SPEED_TTL_MS;
+  return Math.min(1.15, 0.88 + (fresh ? Math.max(0, speed) : 0) / 3500);
+}
+
+// ---------- Ambient layer: coherent breeze, flutter and 3D tumble ----------
+const TAU = Math.PI * 2;
+
+/** Slow coherent breeze (px/s). Bounded: |x| <= 12, |y| <= 1.6. Neighbouring flakes share it. */
+export function breezeAt(x: number, y: number, t: number): Wind {
+  const envelope = 0.65 + 0.35 * Math.sin(t * 0.05 + 0.8);
+  const bx = 6 * Math.sin(t * 0.23 + y * 0.0045) + 3.5 * Math.sin(t * 0.61 - y * 0.0095 + 1.7) +
+    2.2 * Math.sin(t * 0.11 + x * 0.002 + 0.4);
+  return { x: bx * envelope, y: 1.6 * Math.sin(t * 0.37 + x * 0.003 + y * 0.002) };
+}
+
+/** Apparent width of a flat crystal tumbling about an in-plane axis; never fully edge-on. */
+export function tumbleScale(tilt: number): number {
+  return 0.3 + 0.7 * Math.abs(Math.cos(tilt));
+}
+
+export function sampleAmbientSpec(rng: () => number, mobile: boolean): {
+  kind: SnowParticleClass; size: number; alpha: number; vTerminal: number; sprite: number;
+} {
+  const r = rng();
+  const lerp = (a: number, b: number) => a + rng() * (b - a);
+  const sprite = Math.floor(rng() * 5);
+  if (r < 0.5) return { kind: "far", size: mobile ? lerp(2.4, 3.6) : lerp(2.6, 4.4), alpha: lerp(0.32, 0.52), vTerminal: lerp(11, 18), sprite };
+  if (r < 0.88) return { kind: "mid", size: mobile ? lerp(3.6, 5.4) : lerp(4.4, 7), alpha: lerp(0.48, 0.68), vTerminal: lerp(18, 27), sprite };
+  return { kind: "near", size: mobile ? lerp(5.4, 8) : lerp(7, 11), alpha: lerp(0.6, 0.8), vTerminal: lerp(25, 35), sprite };
+}
+
+/**
+ * Decorative flake step: two-harmonic sway, light flakes follow the air more,
+ * slight vertical bobbing, and an in-flight tumble. No collisions, no mass.
+ * Stable for any dt <= 0.05 (exponential relaxation, not raw Euler).
+ */
+export function advanceAmbient(p: ParticleV2, dt: number, simTime: number, wind: Wind = { x: 0, y: 0 }): void {
+  const step = Math.min(0.05, Math.max(0, dt));
+  if (step === 0) return;
+  const light = 1 / (1 + p.size * 0.12);
+  const w1 = TAU / p.swayPeriod, period2 = p.swayPeriod * 0.41;
+  const sway1 = w1 * p.swayAmp * Math.cos(w1 * simTime + p.phase);
+  const sway2 = (TAU / period2) * (p.swayAmp2 ?? p.swayAmp * 0.35) * Math.cos((TAU / period2) * simTime + (p.phase2 ?? 0));
+  const bob = 1 + 0.09 * Math.sin((TAU / (p.swayPeriod * 0.37)) * simTime + (p.phase2 ?? 0));
+  const targetVy = p.vTerminal * bob + wind.y * light;
+  p.vy += (targetVy - p.vy) * (1 - Math.exp(-DRAG_LAMBDA * step));
+  const targetVx = p.drift + sway1 + sway2 + wind.x * (0.55 + 0.9 * light);
+  p.vx += (targetVx - p.vx) * (1 - Math.exp(-3.2 * step));
+  p.x += p.vx * step;
+  p.y += p.vy * step;
+  p.rotation += (p.spin + p.vx * 0.003) * step;
+  p.tilt = (p.tilt ?? 0) + (p.tiltSpeed ?? 0) * step;
+  p.age = (p.age ?? 0) + step;
 }

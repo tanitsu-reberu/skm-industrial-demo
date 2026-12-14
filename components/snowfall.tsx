@@ -6,13 +6,17 @@ import { usePathname } from "next/navigation";
 import { useReducedMotion } from "@/components/use-reduced-motion";
 import { createSnowSurfaces } from "@/components/snow-surfaces";
 import {
+  advanceAmbient,
   advanceParticleV2,
+  breezeAt,
   createRng,
   ledgerDiscrepancy,
   ledgerRecordCleared,
+  sampleAmbientSpec,
   sampleParticleSpec,
   snowProfileV2,
   stepSimulationClock,
+  tumbleScale,
   type ParticleV2,
 } from "@/lib/snow-physics";
 import { getWinterFeatureFlags, isWinterDebugEnabled, registerWinterSceneClear, resolveWinterMode } from "@/lib/winter-config";
@@ -31,17 +35,23 @@ const VARIANT_COUNT = 5;
 const DEFAULT_SEED = 20261208;
 
 /**
- * SNOW-01: 5 six-armed crystal variants cached into a single <= 512x512 RGBA atlas
- * (320x64 = 20 480 pixels) plus a lightweight core dot for degraded tier >= 2.
+ * SNOW-01: 5 six-armed crystal variants + a soft dot, baked at three resolutions
+ * (16/32/64 px cells, ~25 K pixels in total). The renderer picks the smallest cell that is
+ * not smaller than the on-screen size, so tiny flakes are no longer 12-20x
+ * downsampled from a 64 px bitmap (that aliasing is what made far flakes shimmer).
  */
-function makeCrystalAtlas() {
+const LOD_CELLS = [16, 32, 64] as const;
+type CrystalAtlas = Array<{ cell: number; canvas: HTMLCanvasElement }>;
+
+function bakeCrystalLod(cell: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  canvas.width = ATLAS_CELL * (VARIANT_COUNT + 1);
-  canvas.height = ATLAS_CELL;
+  canvas.width = cell * (VARIANT_COUNT + 1);
+  canvas.height = cell;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  const rng = createRng(20261208);
+  const k = cell / ATLAS_CELL;
+  const rng = createRng(20261208); // same sequence per LOD: identical crystals at every size
   const branchSets = [
     [0.42, 0.66, 0.82],
     [0.48, 0.72],
@@ -49,22 +59,24 @@ function makeCrystalAtlas() {
     [0.5, 0.76],
     [0.44, 0.68, 0.84],
   ];
+  const keepBranches = cell <= 16 ? 1 : cell <= 32 ? 2 : 3;
 
   for (let v = 0; v < VARIANT_COUNT; v++) {
-    const cx = v * ATLAS_CELL + ATLAS_CELL / 2;
-    const cy = ATLAS_CELL / 2;
-    const baseArm = ATLAS_CELL * 0.36;
+    const cx = v * cell + cell / 2;
+    const cy = cell / 2;
+    const baseArm = cell * 0.36;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.strokeStyle = "rgba(246, 244, 240, 0.94)";
     ctx.fillStyle = "rgba(246, 244, 240, 0.96)";
-    ctx.lineWidth = 2.6;
+    ctx.shadowColor = "rgba(246, 244, 240, 0.5)";
+    ctx.shadowBlur = cell * 0.045;
+    ctx.lineWidth = Math.max(cell <= 16 ? 1.15 : 1, 2.6 * k);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
     for (let armIdx = 0; armIdx < 6; armIdx++) {
-      // Asymmetry <= 8% per SNOW-01
-      const arm = baseArm * (0.94 + rng() * 0.08);
+      const arm = baseArm * (0.94 + rng() * 0.08); // asymmetry <= 8% per SNOW-01
       ctx.save();
       ctx.rotate(armIdx * (Math.PI / 3));
       ctx.beginPath();
@@ -72,7 +84,7 @@ function makeCrystalAtlas() {
       ctx.lineTo(0, -arm);
       ctx.stroke();
 
-      for (const pos of branchSets[v]) {
+      for (const pos of branchSets[v].slice(0, keepBranches)) {
         const y = -arm * pos;
         const len = arm * (1 - pos) * (v % 2 === 0 ? 0.56 : 0.46);
         ctx.beginPath();
@@ -84,19 +96,18 @@ function makeCrystalAtlas() {
       }
       if (v % 2 === 0) {
         ctx.beginPath();
-        ctx.arc(0, -arm, 1.8, 0, Math.PI * 2);
+        ctx.arc(0, -arm, Math.max(0.8, 1.8 * k), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // Hexagonal core >= 1 CSS px after raster downscale
     ctx.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = k * (Math.PI / 3);
-      const px = Math.cos(a) * 4.4;
-      const py = Math.sin(a) * 4.4;
-      if (k === 0) ctx.moveTo(px, py);
+    for (let j = 0; j < 6; j++) {
+      const ang = j * (Math.PI / 3);
+      const px = Math.cos(ang) * Math.max(1.2, 4.4 * k);
+      const py = Math.sin(ang) * Math.max(1.2, 4.4 * k);
+      if (j === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
@@ -104,28 +115,42 @@ function makeCrystalAtlas() {
     ctx.restore();
   }
 
-  // Simple fallback crystal in slot VARIANT_COUNT for tier >= 2 degradation
-  const sx = VARIANT_COUNT * ATLAS_CELL + ATLAS_CELL / 2;
-  const sy = ATLAS_CELL / 2;
+  // Soft dot in slot VARIANT_COUNT: degraded tiers and defocused far flakes.
+  const sx = VARIANT_COUNT * cell + cell / 2;
+  const sy = cell / 2;
   for (const [r, a] of [[18, 0.14], [11, 0.35], [6, 0.92]]) {
     ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.arc(sx, sy, r * k, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(246, 244, 240, ${a})`;
     ctx.fill();
   }
   return canvas;
 }
 
+function makeCrystalAtlas(): CrystalAtlas {
+  return LOD_CELLS.map((cell) => ({ cell, canvas: bakeCrystalLod(cell) }));
+}
+
 export function SnowfallV2({ intensity }: { intensity: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pathname = usePathname();
   const reducedMotion = useReducedMotion();
-  const level = Math.max(0, Math.min(100, Math.round(intensity)));
+  const initialLevel = Math.max(0, Math.min(100, Math.round(intensity)));
+  const active = initialLevel > 0;
+  // Intensity is applied live through this handle, so moving the slider no longer
+  // tears the scene down and wipes every pile. The main effect below is keyed on
+  // `active` (level > 0), not on the level itself, and reads the level of the render
+  // that created it; later changes arrive here.
+  const liveScene = useRef<{ setLevel(next: number): void } | null>(null);
+  useEffect(() => {
+    liveScene.current?.setLevel(initialLevel);
+  }, [initialLevel]);
   const excludedRoute = /^\/(?:admin|login|telegram|maintenance|soglasie-administratora)(?:\/|$)/.test(pathname);
   const publicDecor = !excludedRoute;
 
   useEffect(() => {
-    if (excludedRoute || level <= 0) return;
+    if (excludedRoute || !active) return;
+    let level = initialLevel;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const context = canvas.getContext("2d");
@@ -134,6 +159,8 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
     const atlas = makeCrystalAtlas();
     const rng = createRng(DEFAULT_SEED);
     const backgroundRng = createRng(DEFAULT_SEED ^ 0x51f15e);
+    const ambientRng = createRng(DEFAULT_SEED ^ 0x7a3c91);
+    const ambient: ParticleV2[] = [];
     let localEnabled = getLocalWinterPreference();
     let mode = resolveWinterMode({
       routeExcluded: excludedRoute,
@@ -201,6 +228,57 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         depth: "blocks",
         mass: 0,
       };
+    };
+
+    /** Decorative layer: no mass, no landing. Fades in so top-ups never pop. */
+    const makeAmbientFlake = (settled: boolean): ParticleV2 => {
+      const r = ambientRng;
+      const spec = sampleAmbientSpec(r, profile.mobile);
+      const drift = -5 + r() * 10;
+      const sign = r() < 0.5 ? -1 : 1;
+      return {
+        x: r() * (Math.max(1, width) + 60) - 30,
+        y: r() * Math.max(1, height),
+        vx: drift,
+        vy: spec.vTerminal,
+        vTerminal: spec.vTerminal,
+        drift,
+        swayAmp: 3 + r() * 6,
+        swayPeriod: 4 + r() * 5,
+        swayAmp2: 0.8 + r() * 1.6,
+        phase: r() * Math.PI * 2,
+        phase2: r() * Math.PI * 2,
+        rotation: r() * Math.PI * 2,
+        spin: -0.5 + r() * 1,
+        tilt: r() * Math.PI * 2,
+        tiltSpeed: sign * (0.5 + r() * 1.5) * (spec.kind === "far" ? 0.6 : 1),
+        age: settled ? 99 : 0,
+        size: spec.size,
+        radius: spec.size * 0.5,
+        alpha: spec.alpha,
+        sprite: spec.sprite,
+        kind: spec.kind,
+        foreground: false,
+        depth: "blocks",
+        mass: 0,
+      };
+    };
+    const fillAmbient = (settled: boolean) => {
+      while (ambient.length < profile.ambientCount) ambient.push(makeAmbientFlake(settled));
+    };
+    const advanceAmbientLayer = (dt: number, wallNow: number) => {
+      for (const f of ambient) {
+        const gust = surfaces.wind(f.x, f.y, wallNow);
+        const air = surfaces.breeze?.(f.x, f.y) ?? breezeAt(f.x, f.y, simClock);
+        advanceAmbient(f, dt, simClock, { x: gust.x + air.x, y: gust.y + air.y });
+        if (f.y - f.size > height) {
+          f.y = -f.size - ambientRng() * 20;
+          f.x = ambientRng() * (width + 60) - 30;
+          f.age = 0;
+        }
+        if (f.x < -30 - f.size) f.x = width + 30;
+        else if (f.x > width + 30 + f.size) f.x = -30;
+      }
     };
 
     /** PHY-02: foreground particles enter strictly from top (70%) or side (30%, >= 80 px visible trajectory). */
@@ -288,7 +366,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         depth: contactContext || faqStream ? "controls" : rng() < 0.5 ? "blocks" : "controls",
         // A visible crystal carries a small cluster. Only a real swept contact
         // transfers this mass; intensity affects flux, never gravity or spawn position.
-        mass: spec.mass * 7.5,
+        mass: spec.mass * 7.5 * Math.min(2.2, Math.max(0.45, (level / 40) ** 0.8)),
       };
     };
 
@@ -371,7 +449,10 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       // Advance foreground mass stream with swept first-hit collision
       for (let i = fgFlakes.length - 1; i >= 0; i--) {
         const p = fgFlakes[i];
-        const { x0, y0 } = advanceParticleV2(p, dt, simClock, surfaces.wind(p.x, p.y, wallNow));
+        const gustP = surfaces.wind(p.x, p.y, wallNow);
+        const airP = surfaces.breeze?.(p.x, p.y) ?? { x: 0, y: 0 };
+        // The shared breeze touches mass-carrying flakes only lightly, so aimed streams still land.
+        const { x0, y0 } = advanceParticleV2(p, dt, simClock, { x: gustP.x + airP.x * 0.3, y: gustP.y });
         if (p.excludeKey && p.excludeUntilY !== undefined && p.y > p.excludeUntilY) {
           p.excludeKey = undefined;
           p.excludeUntilY = undefined;
@@ -401,20 +482,41 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       }
     };
 
-    const drawParticles = (list: readonly ParticleV2[], fieldOpacity: number) => {
+    const pickLod = (size: number) => {
+      const need = size * profile.pixelRatio;
+      return atlas.find((lod) => lod.cell >= need) ?? atlas[atlas.length - 1];
+    };
+    const drawParticles = (list: readonly ParticleV2[], fieldOpacity: number, softSmall = false) => {
+      // One setTransform per flake instead of save/translate/rotate/restore.
+      // Falls back to the classic path where getTransform is unavailable.
+      const base = typeof context.getTransform === "function" ? context.getTransform() : null;
       for (const p of list) {
         const edgeFade = Math.min(1, Math.max(0, (p.y + p.size) / 28), Math.max(0, (height - p.y) / 40));
-        const finalAlpha = p.alpha * fieldOpacity * edgeFade;
+        let finalAlpha = p.alpha * fieldOpacity * edgeFade;
+        if (p.age !== undefined && p.age < 1.2) finalAlpha *= p.age / 1.2;
         if (finalAlpha < 0.05) continue;
-        const slot = profile.simpleSprites ? VARIANT_COUNT : p.sprite;
+        const soft = profile.simpleSprites || (softSmall && p.size < 4.2);
+        const slot = soft ? VARIANT_COUNT : p.sprite;
         const size = p.size;
-        context.save();
-        context.translate(p.x, p.y);
-        context.rotate(p.rotation);
-        context.globalAlpha = finalAlpha;
-        context.drawImage(atlas, slot * ATLAS_CELL, 0, ATLAS_CELL, ATLAS_CELL, -size / 2, -size / 2, size, size);
-        context.restore();
+        const lod = pickLod(size);
+        const squash = p.tilt === undefined || soft ? 1 : tumbleScale(p.tilt);
+        if (base) {
+          const cos = Math.cos(p.rotation), sin = Math.sin(p.rotation);
+          context.setTransform(base.a * cos, base.d * sin, -base.a * sin * squash, base.d * cos * squash,
+            base.a * p.x + base.e, base.d * p.y + base.f);
+          context.globalAlpha = finalAlpha;
+          context.drawImage(lod.canvas, slot * lod.cell, 0, lod.cell, lod.cell, -size / 2, -size / 2, size, size);
+        } else {
+          context.save();
+          context.translate(p.x, p.y);
+          context.rotate(p.rotation);
+          if (squash !== 1) context.scale(1, squash);
+          context.globalAlpha = finalAlpha;
+          context.drawImage(lod.canvas, slot * lod.cell, 0, lod.cell, lod.cell, -size / 2, -size / 2, size, size);
+          context.restore();
+        }
       }
+      if (base) context.setTransform(base);
     };
 
     const p95 = (arr: number[]): number => {
@@ -441,6 +543,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         fps: profile.fps,
         rasterPixels: canvas.width * canvas.height,
         bgCount: bgFlakes.length,
+        ambientCount: ambient.length,
         fgCount: fgFlakes.length,
         dustCount: stats.dustCount,
         trackedSurfaces: stats.trackedSurfaces,
@@ -478,7 +581,9 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         const res = stepSimulationClock(simAcc, delta, (dt) => stepPhysics(dt, now));
         simAcc = res.accumulator;
         discardedTime += res.discardedTime;
+        if (res.simDelta > 0 && !surfaces.isModalOpen?.()) advanceAmbientLayer(res.simDelta, now);
       }
+      if (width > 0 && ambient.length < profile.ambientCount) fillAmbient(false);
 
       if (surfaces.isModalOpen?.()) {
         context.globalAlpha = 1;
@@ -495,6 +600,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       if (canvasGeometryDirty) { canvasBox = canvas.getBoundingClientRect?.(); canvasGeometryDirty = false; }
       context.translate(-(canvasBox?.left ?? 0), -(canvasBox?.top ?? 0));
       surfaces.clipProtected?.(context, width, height);
+      drawParticles(ambient, fieldOpacity, true);
       drawParticles(bgFlakes, fieldOpacity);
       drawParticles(fgFlakes, fieldOpacity);
       context.restore();
@@ -549,6 +655,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
 
     const enforceProfile = () => {
       bgFlakes.length = Math.min(bgFlakes.length, profile.bgCount);
+      ambient.length = Math.min(ambient.length, profile.ambientCount);
       const removed = fgFlakes.splice(profile.fgCount);
       const ledger = surfaces.getLedger?.();
       if (ledger) for (const p of removed) {
@@ -587,9 +694,14 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
         f.x *= width / Math.max(1, oldWidth);
         f.y *= height / Math.max(1, oldHeight);
       }
+      for (const f of ambient) {
+        f.x *= width / Math.max(1, oldWidth);
+        f.y *= height / Math.max(1, oldHeight);
+      }
       // Only background stream receives initial uniform seeding (SNOW-02); foreground starts empty at cold start
       bgFlakes.length = Math.min(bgFlakes.length, profile.bgCount);
       while (bgFlakes.length < profile.bgCount) bgFlakes.push(makeBgFlake(true));
+      fillAmbient(true);
       draw(window.performance.now(), 0);
     };
 
@@ -691,6 +803,17 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       },
       getDebugSnapshot: getSnapshot,
     };
+    liveScene.current = {
+      setLevel(value: number) {
+        const next = Math.max(0, Math.min(100, Math.round(value)));
+        if (next <= 0 || next === level) return; // 0 unmounts the scene instead
+        level = next;
+        profile = snowProfileV2(width || 1, height || 1, window.devicePixelRatio || 1, level, profile.mobile, degradeTier);
+        enforceProfile();
+        while (bgFlakes.length < profile.bgCount) bgFlakes.push(makeBgFlake(true));
+        fillAmbient(false);
+      },
+    };
     registerSnowScene(commands);
     const unregisterSceneClear = registerWinterSceneClear(() => {
       if (mode === "off" || !surfaces.clearScene(window.performance.now(), mode !== "normal")) return false;
@@ -744,6 +867,7 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       unsubscribeLocal();
       unregisterSceneClear();
       unregisterSnowScene(commands);
+      liveScene.current = null;
       debugEl?.remove();
       const ledger = surfaces.getLedger?.();
       if (ledger) {
@@ -756,9 +880,10 @@ export function SnowfallV2({ intensity }: { intensity: number }) {
       if (ledger) recordClosedSnowLedger(ledger);
       surfaces.destroy();
     };
-  }, [pathname, excludedRoute, level, reducedMotion, publicDecor]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the level is applied live via liveScene
+  }, [pathname, excludedRoute, active, reducedMotion, publicDecor]);
 
-  if (excludedRoute || level <= 0) return null;
+  if (excludedRoute || !active) return null;
 
   return (
     <canvas

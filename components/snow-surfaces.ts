@@ -7,7 +7,10 @@ import {
   createSurfaceState,
   ledgerDiscrepancy,
   ledgerRecordCleared,
+  breezeAt,
   makeGust,
+  arrivalScale,
+  smoothPointerSpeed,
   planAndDeposit,
   rebinSurfaceConservative,
   releasePendingRoundRobin,
@@ -255,7 +258,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
   };
   // Caps belong to the document's composited scroll tree, not the fixed
   // particle canvas. A compositor scroll may happen without another JS frame.
-  const capLayers = new Map<RoofRecord, { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D; host: HTMLElement; mirrors: Map<Animation, Animation> }>();
+  const capLayers = new Map<RoofRecord, { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D; host: HTMLElement; mirrors: Map<Animation, Animation>; sig?: number; paintedAt?: number }>();
   const removeCapLayer = (rec: RoofRecord) => {
     const layer = capLayers.get(rec);
     if (layer) {
@@ -294,6 +297,9 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
   let tapCandidate: { id: number; x: number; y: number; target: EventTarget | null } | undefined;
   let lastTappedEl: HTMLElement | null = null;
   let nextGustAt = 0;
+  let breezeTime = 0;
+  let pointerSpeed = 0;
+  let pointerSpeedAt = -Infinity;
 
   // Damped spring for hat wind (MOT-01: omega = 10, zeta = 0.8)
   let hatAngle = 0;
@@ -587,6 +593,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
     rescan = true;
     scrolledAt = performance.now();
     lastPointer = undefined;
+    pointerSpeed = 0; pointerSpeedAt = -Infinity;
     tapCandidate = undefined;
     gusts = [];
   };
@@ -618,6 +625,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
     if (document.hidden || modalOpen) clearCapLayers();
     root.dataset.snowPaused = String(document.hidden);
     lastPointer = undefined;
+    pointerSpeed = 0; pointerSpeedAt = -Infinity;
     gusts = [];
     if (!document.hidden) {
       dirty = true;
@@ -704,7 +712,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
     lastTappedEl = el;
     const control = rec.state.depth === "controls";
     shedImpulse(rec, control ? rec.state.left + rec.state.width / 2 : clientX,
-      control ? rec.state.width * 4 : Math.max(110, rec.state.width * 0.6), 0.82, kind);
+      control ? rec.state.width * 4 : Math.max(110, rec.state.width * 0.6), 0.82 * (0.92 + Math.random() * 0.16), kind);
   };
 
   // Native entry is independent of pointermove/roof proximity and of CSS
@@ -721,8 +729,10 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       rec.hoverPoint = {x: event.clientX, y: event.clientY};
       if (now - scrolledAt < 180 || now - (rec.hoverExitedAt ?? -Infinity) < 160 || now - (rec.hoverShedAt ?? -Infinity) < 650 || !canInteract(rec)) continue;
       rec.hoverShedAt = now;
+      // Reaction scales with how the pointer arrived (calm 0.88x .. quick 1.15x) plus a little natural spread.
+      const arrival = arrivalScale(pointerSpeed, pointerSpeedAt, now) * (0.94 + Math.random() * 0.12);
       shedImpulse(rec, rec.state.left + rec.state.width / 2, rec.state.width * 4,
-        rec.state.depth === "controls" ? 0.68 : 0.52, "entry");
+        (rec.state.depth === "controls" ? 0.68 : 0.52) * arrival, "entry");
     }
   };
 
@@ -750,6 +760,10 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       return;
     }
     const point = { x: event.clientX, y: event.clientY, at: now };
+    if (lastPointer && now > lastPointer.at) {
+      pointerSpeed = smoothPointerSpeed(pointerSpeed, pointerSpeedAt, Math.hypot(point.x - lastPointer.x, point.y - lastPointer.y) * 1000 / Math.max(8, now - lastPointer.at), now);
+      pointerSpeedAt = now;
+    } else { pointerSpeed = 0; pointerSpeedAt = -Infinity; }
     leaveHover(event);
     if (lastPointer && Math.hypot(point.x - lastPointer.x, point.y - lastPointer.y) >= 3 && now - lastPointer.at <= 120) {
       const dx = point.x - lastPointer.x, dy = point.y - lastPointer.y;
@@ -1091,6 +1105,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       }
       clock.pause(document.hidden || modalOpen, now);
       const activeNow = clock.now(now);
+      breezeTime = activeNow / 1000;
       if (clock.isPaused()) { clearCapLayers(); return; }
       const holdElapsed = Math.max(0, activeNow - settleSteppedAt);
       for (const rec of records.values()) {
@@ -1211,7 +1226,9 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
 
       // Owner hat wind response: cloth target +-6.5 deg, pompom target +-18 deg; damped springs.
       if (brand && brandBox) {
-        const wind = windAt(brandBox.left + brandBox.width / 2, brandBox.top, gusts, now);
+        const gustWind = windAt(brandBox.left + brandBox.width / 2, brandBox.top, gusts, now);
+        const air = breezeAt(brandBox.left, brandBox.top, breezeTime);
+        const wind = { x: gustWind.x + air.x * 0.8, y: gustWind.y };
         const targetHat = Math.max(-6.5, Math.min(6.5, wind.x / 32));
         const targetPom = Math.max(-18, Math.min(18, -targetHat * 2.8));
         const nextHat = springStep(hatAngle, hatVel, targetHat, dt, 10, 0.8);
@@ -1297,6 +1314,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         ? Math.max(top, rec.state.top) : top, 0);
       return { left: target.left, top: target.top, width: target.width, previousTop };
     },
+    breeze(x: number, y: number) { return breezeAt(x, y, breezeTime); },
     wind(x: number, y: number, now: number) {
       return windAt(x, y, gusts, now);
     },
@@ -1304,6 +1322,8 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       if (modalOpen) { clearCapLayers(); return; }
       const dt = snowDelta(seconds);
       const painted = new Set<RoofRecord>();
+      const perfNow = performance.now();
+      const quiet = perfNow - scrolledAt > 250 && perfNow >= motionUntil && clearingRecords.length === 0 && gusts.length === 0;
       let rasterArea = 0;
       for (const s of activeStates) {
         if (s.phase !== "eligible" && s.phase !== "clearing") continue;
@@ -1394,8 +1414,9 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         const rasterHeight = Math.max(1, Math.floor(localHeight * ratio));
         rasterArea += rasterWidth * rasterHeight;
         if (rasterArea > areaLimit) { removeCapLayer(rec); continue; }
-        if (canvas.width !== rasterWidth) canvas.width = rasterWidth;
-        if (canvas.height !== rasterHeight) canvas.height = rasterHeight;
+        // Resizing a canvas wipes its bitmap, so the paint signature must be dropped with it.
+        if (canvas.width !== rasterWidth) { canvas.width = rasterWidth; layer.sig = undefined; }
+        if (canvas.height !== rasterHeight) { canvas.height = rasterHeight; layer.sig = undefined; }
         const originX = documentLayer ? -(window.scrollX || 0) : parentBox!.left + (parent?.clientLeft || 0) * scaleX - (parent?.scrollLeft || 0) * scaleX;
         const originY = documentLayer ? -(window.scrollY || 0) : parentBox!.top + (parent?.clientTop || 0) * scaleY - (parent?.scrollTop || 0) * scaleY;
         canvas.style.left = `${(s.left - originX) / scaleX - translateX - ownerOriginX * (1 - ownX)}px`;
@@ -1420,14 +1441,42 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
           if (source.playState === "paused") mirror.pause();
           layer.mirrors.set(source, mirror);
         }
+        painted.add(rec);
+        const clip = rec.clip;
+        // Occluders: real content that can touch this roof. The cached layout rect is a superset of
+        // the visible rect, so it rejects far elements before any ancestor walk.
+        const occluders: Array<{ left: number; top: number; width: number; height: number }> = [];
+        for (const element of contentElements) {
+          if (element === rec.element || element.contains?.(rec.element)) continue;
+          const raw = geometry.rect(element);
+          if (raw.right < s.left || raw.left > s.left + s.width || raw.top > s.top + s.borderRadius || raw.bottom < s.top - s.maxHeight) continue;
+          const box = geometry.visibleRect(element);
+          if (!box) continue;
+          if (box.right < s.left || box.left > s.left + s.width || box.top > s.top + s.borderRadius || box.bottom < s.top - s.maxHeight) continue;
+          occluders.push(box);
+        }
+        // Everything that shapes the raster, in roof-local coordinates. An unchanged pile
+        // (the common case) skips clear + redraw; scrolling alone never changes this value.
+        const mix = (h: number, v: number) => (Math.imul(h, 31) + Math.round(v * 100)) | 0;
+        let sig = mix(mix(mix(17, rasterWidth), rasterHeight), n);
+        for (const v of [s.width, s.maxHeight, s.borderRadius, s.borderRadiusY ?? s.borderRadius]) sig = mix(sig, v);
+        for (let i = 0; i < n; i++) sig = mix(sig, s.massBins[i] * 0.5);
+        if (clip) for (const v of [clip.left - s.left, clip.top - s.top, clip.right - s.left, clip.bottom - s.top]) sig = mix(sig, v);
+        else sig = mix(sig, 7);
+        sig = mix(sig, occluders.length);
+        for (const box of occluders) for (const v of [box.left - s.left, box.top - s.top, box.width, box.height]) sig = mix(sig, v);
+        // Skip only when nothing moves: any scroll or CSS motion keeps the exact per-frame
+        // repaint, and a 1 s refresh recovers a bitmap the browser may have discarded.
+        if (quiet && layer.sig === sig && perfNow - (layer.paintedAt ?? -Infinity) < 1000) continue;
+        layer.sig = sig;
+        layer.paintedAt = perfNow;
+
         const context = layer.context;
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, canvas.width, canvas.height);
         const pixelX = rasterWidth / Math.max(0.001, s.width);
         const pixelY = rasterHeight / Math.max(0.001, pad + (s.borderRadiusY ?? s.borderRadius) + 2);
         context.setTransform(pixelX, 0, 0, pixelY, -s.left * pixelX, -(s.top - pad) * pixelY);
-        painted.add(rec);
-        const clip = rec?.clip;
         context.save();
         if (clip) {
           context.beginPath(); context.rect(clip.left, clip.top, Math.max(0, clip.right - clip.left), Math.max(0, clip.bottom - clip.top)); context.clip();
@@ -1435,11 +1484,7 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         // Unlike the particle mask, a parent card/header must not cut out
         // its child's exterior roof. Only real content and unrelated controls
         // occlude piles. The roof itself follows the rounded external contour.
-        for (const element of contentElements) {
-          if (element === rec.element || element.contains?.(rec.element)) continue;
-          const box = geometry.visibleRect(element);
-          if (!box) continue;
-          if (box.right < s.left || box.left > s.left + s.width || box.top > s.top + s.borderRadius || box.bottom < s.top - s.maxHeight) continue;
+        for (const box of occluders) {
           context.beginPath(); context.rect(0, 0, window.innerWidth, window.innerHeight);
           context.rect(box.left, box.top, box.width, box.height); context.clip("evenodd");
         }
@@ -1451,6 +1496,15 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
         context.lineTo(s.left + s.width, Math.max(0, s.top - s.maxHeight - 2));
         traceRoof(context, s, s.width, 0);
         context.closePath(); context.clip();
+        // Cool body gradient: bright crest, bluish base. Heights are <= maxHeight, so the
+        // gradient spans exactly the pile's own vertical range.
+        let body: string | CanvasGradient = "#e9e7e2";
+        const gradient = typeof context.createLinearGradient === "function"
+          ? context.createLinearGradient(0, s.top - s.maxHeight, 0, s.top + 2) : undefined;
+        if (gradient && typeof gradient.addColorStop === "function") {
+          gradient.addColorStop(0, "#ffffff"); gradient.addColorStop(0.5, "#f0f3f7"); gradient.addColorStop(1, "#d6dee8");
+          body = gradient;
+        }
         for (let start = 0; start < n; start++) {
           if (binHeight(s, start) <= 0.06) continue;
           let end = start;
@@ -1472,18 +1526,32 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
           positions.sort((a, b) => a - b);
           let previousX = s.left + left * step;
           let previousY = s.top + surfaceContourOffsetAt(s, left / (n - 1));
+          const crest: Array<[number, number]> = [[previousX, previousY]];
           for (const localX of positions) {
             const u = localX / s.width;
             const x = s.left + localX;
             const y = s.top + surfaceContourOffsetAt(s, u) - surfaceHeightAt(s, u);
             context.quadraticCurveTo((previousX + x) / 2, (previousY + y) / 2, x, y);
             previousX = x; previousY = y;
+            crest.push([x, y]);
           }
           traceRoof(context, s, right * step, left * step);
           context.closePath();
-          context.fillStyle = "#e9e7e2";
-          context.globalAlpha = 0.94;
+          context.fillStyle = body;
+          context.globalAlpha = 0.95;
           context.fill();
+          // One-pixel lit edge along the crest only; the base edge stays untouched.
+          if (typeof context.stroke !== "function") { start = end; continue; }
+          context.beginPath();
+          context.moveTo(crest[0][0], crest[0][1]);
+          for (let i = 1; i < crest.length; i++) {
+            context.quadraticCurveTo((crest[i - 1][0] + crest[i][0]) / 2, (crest[i - 1][1] + crest[i][1]) / 2, crest[i][0], crest[i][1]);
+          }
+          context.lineWidth = 0.9;
+          context.lineJoin = "round";
+          context.strokeStyle = "#ffffff";
+          context.globalAlpha = 0.8;
+          context.stroke();
           start = end;
         }
         context.restore();
@@ -1494,7 +1562,8 @@ export function createSnowSurfaces(enabled: boolean, reduced: boolean) {
       const particleCount = powder.length;
       for (let index = 0; index < particleCount; index++) {
         const particle = powder[index];
-        advancePowder(particle, dt, windAt(particle.x, particle.y, gusts, now));
+        const gustW = windAt(particle.x, particle.y, gusts, now), airW = breezeAt(particle.x, particle.y, breezeTime);
+        advancePowder(particle, dt, { x: gustW.x + airW.x, y: gustW.y + airW.y });
         // A saturated pool keeps a visible chunk; it must not shrink a large
         // tracked mass into a tiny powder dot without allocating its fragment.
         if (particle.life > 0 && particle.fragmentAfter !== undefined && particle.duration - particle.life >= particle.fragmentAfter && powder.length < maxPowder()) {

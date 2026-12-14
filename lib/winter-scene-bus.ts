@@ -10,6 +10,7 @@ export type WinterDebugSnapshot = {
   fps: number;
   rasterPixels: number;
   bgCount: number;
+  ambientCount?: number;
   fgCount: number;
   dustCount: number;
   trackedSurfaces: number;
