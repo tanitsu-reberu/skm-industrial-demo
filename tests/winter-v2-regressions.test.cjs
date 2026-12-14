@@ -251,8 +251,8 @@ test('flags default off and all four combinations select actual v1/v2 hat and sn
   }
 });
 
-test('initialized local off to on starts correctly sized v2 scene and fresh clock without resize event',()=>{
-  const w=world({width:390,height:844,local:false});w.render();assert.equal(w.frames.size,0);
+test('legacy local off cannot override admin setting; internal stop and resume reset clock',()=>{
+  const w=world({width:390,height:844,local:false});w.render();assert(w.frames.size>0);w.bus.setLocalWinterPreference(false);assert.equal(w.frames.size,0);
   w.bus.setLocalWinterPreference(true);w.run(60);
   assert.equal(w.canvas.style.width,'390px');assert.equal(w.canvas.style.height,'844px');
   assert(w.snapshot().bgCount>0);assert(w.snapshot().fgCount>0);assert(w.snapshot().simClock>59);
@@ -886,7 +886,7 @@ test('post-clear hold starts at merged clear completion and pauses through conta
   }
 });
 
-test('actual footer action clears retained offscreen piles in both flags; visible-only bus API retains its semantics',()=>{
+test('isolated legacy control clears retained offscreen piles in both flags; visible-only bus API retains its semantics',()=>{
   for(const version of ['SnowfallV1','SnowfallV2']) {
     const w=world(),els=[new w.Element(180,300,20),new w.Element(340,300,500)];w.setNodes(els);w.render('/',version,40);w.run(2);
     const s=w.controller();for(const el of els)for(let i=0;i<8;i++)assert(s.land(el.box.left+60,el.box.top-15,el.box.top+15,2,2000));

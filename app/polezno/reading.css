@@ -30,3 +30,14 @@
 @keyframes reading-rule { from { transform:scaleX(0) } }
 @keyframes reading-target { from {color:#ff8588} }
 @keyframes reading-arrival { from {opacity:0;translate:0 12px} }
+
+/* Reset the intro only after its own text has completely left the viewport. */
+@media (prefers-reduced-motion: no-preference) {
+  .skm-reading .hero-stagger[data-reading-away] { animation-name: none }
+  .skm-reading h1.hero-stagger { animation-name: reading-title }
+  .skm-reading nav.hero-stagger:focus-within { animation: none }
+}
+@keyframes reading-title {
+  from { opacity: 0; transform: translateY(16px); clip-path: inset(0 0 42% 0) }
+  to { opacity: 1; transform: translateY(0); clip-path: inset(-.2em) }
+}

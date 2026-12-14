@@ -1,8 +1,7 @@
 /**
- * Local/staging feature flags and user preference storage for Winter v2 (REL-01, CFG-02).
+ * Feature flags and in-memory scene controls for Winter v2 (REL-01, CFG-02).
  * Does not replace the server-side `snowEnabled` / `snowIntensity` settings and requires no DB changes.
  */
-export const WINTER_LOCAL_STORAGE_KEY = "skm.winter.scene.v1";
 export const WINTER_DEBUG_STORAGE_KEY = "skm.winter.debug";
 
 const CLEAR_SCENE_EVENT = "skm:winter-clear-scene";
@@ -49,28 +48,13 @@ export function getWinterFeatureFlags(): WinterFeatureFlags {
   };
 }
 
-/** Reads local winter preference (`skm.winter.scene.v1`). Falls back to in-memory state if storage is unavailable. */
+// Server settings govern all visitors. Ignore stale local overrides.
 export function readLocalWinterEnabled(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    const raw = window.localStorage.getItem(WINTER_LOCAL_STORAGE_KEY);
-    if (raw === "false" || raw === "0") return false;
-    if (raw === "true" || raw === "1") return true;
-  } catch {
-    // Storage unavailable (private mode / blocked storage); fall back to in-memory preference.
-  }
   return memoryLocalEnabled ?? true;
 }
 
-/** Persists local winter preference as a single boolean without any user identifier or network call. */
 export function writeLocalWinterEnabled(enabled: boolean): void {
   memoryLocalEnabled = enabled;
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(WINTER_LOCAL_STORAGE_KEY, enabled ? "true" : "false");
-  } catch {
-    // In-memory fallback already updated.
-  }
 }
 
 export function isWinterDebugEnabled(): boolean {
