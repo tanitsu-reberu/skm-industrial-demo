@@ -36,7 +36,7 @@ export function serviceSeo(service: {
   };
   const title = limit(service.seoTitle || `${service.title} в Москве | СКМ`, 70);
   const description = limit(service.seoDescription ||
-    `${service.shortDescription} Москва и Московская область. Состав работ, сроки и стоимость уточняем по заявке.`, 160);
+    `${service.shortDescription} Москва и Московская область.`, 160);
   return {
     title, description,
     keywords: service.seoKeywords || serviceSearchPhrases[service.slug] ||
