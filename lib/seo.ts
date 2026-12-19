@@ -44,3 +44,14 @@ export function serviceSeo(service: {
     canonical: `/services/${service.slug}`,
   };
 }
+
+// Form values and server saves share the same public metadata policy.
+export function serviceSeoFields(service: Parameters<typeof serviceSeo>[0]) {
+  const seo = serviceSeo({ ...service,
+    seoTitle: service.seoTitle?.trim(), seoDescription: service.seoDescription?.trim(),
+    seoKeywords: service.seoKeywords?.trim(),
+  });
+  return { seoTitle: service.seoTitle?.trim() || seo.title,
+    seoDescription: service.seoDescription?.trim() || seo.description,
+    seoKeywords: service.seoKeywords?.trim() || (Array.isArray(seo.keywords) ? seo.keywords.join(", ") : seo.keywords) };
+}

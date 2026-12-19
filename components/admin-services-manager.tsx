@@ -15,6 +15,7 @@ import {
 } from "@/lib/service-actions";
 import { serviceCategories } from "@/lib/services";
 import { formatMoney } from "@/lib/utils";
+import { serviceSeo, serviceSeoFields } from "@/lib/seo";
 import { TypewriterText } from "@/components/typewriter-text";
 
 type AdminServiceItem = {
@@ -92,9 +93,7 @@ function serviceToDraft(service: AdminServiceItem): Draft {
     image: service.image,
     gallery: service.gallery,
     included: service.included.join("\n"),
-    seoTitle: service.seoTitle,
-    seoDescription: service.seoDescription,
-    seoKeywords: service.seoKeywords,
+    ...serviceSeoFields(service),
     isActive: service.isActive,
     slug: service.slug,
   };
@@ -129,7 +128,18 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
   }, [query, services]);
 
   const set = useCallback(<K extends keyof Draft>(key: K, value: Draft[K]) => {
-    setDraft((current) => (current ? { ...current, [key]: value } : current));
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, [key]: value };
+      if (["title", "category", "shortDescription", "slug"].includes(key)) {
+        const before = serviceSeoFields({ ...current, seoTitle: "", seoDescription: "", seoKeywords: "" });
+        const after = serviceSeoFields({ ...next, seoTitle: "", seoDescription: "", seoKeywords: "" });
+        for (const field of ["seoTitle", "seoDescription", "seoKeywords"] as const) {
+          if (!current[field].trim() || current[field] === before[field]) next[field] = after[field];
+        }
+      }
+      return next;
+    });
   }, []);
 
   const uploadFiles = useCallback(
@@ -455,6 +465,9 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
                 <details className="rounded-md border border-border bg-surface p-4">
                   <summary className="cursor-pointer text-sm font-medium text-white">SEO-настройки</summary>
                   <div className="mt-4 space-y-4">
+                    <p className="text-sm text-muted">Поля заполнены по содержанию услуги. Проверьте формулировки перед сохранением. Ручные правки сохраняются.</p>
+                    <button type="button" className="focus-ring rounded-md border border-border px-3 py-2 text-sm text-white" onClick={() => setDraft((current) => current ? { ...current, ...serviceSeoFields({ ...current, seoTitle: "", seoDescription: "", seoKeywords: "" }) } : current)}>Подобрать заново по тексту услуги</button>
+                    <p className="text-xs text-muted">Title — заголовок страницы, description — возможное описание в поиске. Поисковик может показать свой вариант. Keywords не гарантируют рост позиций.</p>
                     <div>
                       <label htmlFor="svc-seo-title" className={labelClass}>SEO title</label>
                       <input id="svc-seo-title" className={fieldClass} value={draft.seoTitle} onChange={(event) => set("seoTitle", event.target.value)} placeholder="По умолчанию — название услуги" />
@@ -470,6 +483,13 @@ export function AdminServicesManager({ services }: { services: AdminServiceItem[
                     <div>
                       <label htmlFor="svc-slug" className={labelClass}>URL (slug)</label>
                       <input id="svc-slug" className={fieldClass} value={draft.slug} onChange={(event) => set("slug", event.target.value)} placeholder="Автоматически из названия" />
+                    </div>
+                    <div aria-label="Предпросмотр поискового результата" className="break-words rounded-md border border-border p-3 text-sm">
+                      <p className="text-muted">Предпросмотр поискового результата</p>
+                      <p className="mt-2 font-semibold text-white">{serviceSeo(draft).title}</p>
+                      <p className="mt-1 text-muted">service-skm.ru/services/{draft.slug || "адрес-из-названия"}</p>
+                      <p className="mt-2 text-muted">{serviceSeo(draft).description}</p>
+                      <p className="mt-2 text-xs text-muted">Заголовок: {draft.seoTitle.length} символов · Описание: {draft.seoDescription.length} символов</p>
                     </div>
                   </div>
                 </details>

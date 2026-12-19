@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import { serviceSeoFields } from "@/lib/seo";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordSecurityEvent } from "@/lib/security-events";
@@ -126,6 +127,7 @@ export async function adminSaveServiceAction(formData: FormData): Promise<SaveSe
       }
 
       const isUpdate = Boolean(data.id && data.id > 0);
+      const seo = serviceSeoFields({ ...data, slug });
 
       if (isUpdate) {
         const existing = await dbTxGet<DbServiceRow>(tx, "SELECT * FROM services WHERE id = ?", [data.id!]);
@@ -140,7 +142,7 @@ export async function adminSaveServiceAction(formData: FormData): Promise<SaveSe
           [
             slug, data.title, data.shortDescription, data.description, data.price, data.priceUnit,
             data.category, data.estimatedDuration, data.image, JSON.stringify(gallery), JSON.stringify(included),
-            data.seoTitle, data.seoDescription, data.seoKeywords, data.isActive ? 1 : 0,
+            seo.seoTitle, seo.seoDescription, seo.seoKeywords, data.isActive ? 1 : 0,
             data.id!,
           ],
         );
@@ -158,7 +160,7 @@ export async function adminSaveServiceAction(formData: FormData): Promise<SaveSe
         [
           slug, data.title, data.shortDescription, data.description, data.price, data.priceUnit,
           data.category, data.estimatedDuration, data.image, JSON.stringify(gallery), JSON.stringify(included),
-          data.seoTitle, data.seoDescription, data.seoKeywords, data.isActive ? 1 : 0,
+          seo.seoTitle, seo.seoDescription, seo.seoKeywords, data.isActive ? 1 : 0,
           (maxSort?.max_sort ?? 0) + 1,
         ],
       );
