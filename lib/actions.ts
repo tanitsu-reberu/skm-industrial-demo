@@ -13,8 +13,8 @@ import {
   hasAdminPanelAccess,
 } from "@/lib/auth";
 import { createHash } from "node:crypto";
-import { dbGet, dbAll, dbRun, dbTransaction, dbTxGet, dbTxRun, getAdminPanelPasswordHash, hasAdminPanelPassword, setAdminPanelPassword, type DbContactRequest, upsertUserByEmail } from "@/lib/db";
-import { newContactTestMarker, removeRegisteredContactTests } from "@/lib/contact-tests";
+import { dbGet, dbAll, dbRun, dbTransaction, dbTxGet, getAdminPanelPasswordHash, hasAdminPanelPassword, setAdminPanelPassword, type DbContactRequest, upsertUserByEmail } from "@/lib/db";
+import { newContactTestMarker, registerContactTest, removeRegisteredContactTests } from "@/lib/contact-tests";
 import { recordSecurityEvent, requestDiagnostics } from "@/lib/security-events";
 import { hashPassword, passwordNeedsRehash, verifyPassword } from "@/lib/password";
 import { verifyAdminAuthenticator } from "@/lib/totp";
@@ -174,11 +174,12 @@ async function submitContactRequest(formData: FormData, testMarker?: string): Pr
       await dbTransaction(async tx => {
         const inserted = await dbTxGet<{ id: number }>(tx, `${sql} RETURNING id`,args);
         if (!inserted) throw new Error("Contact insert returned no id");
-        await dbTxRun(tx, "INSERT INTO contact_request_tests (contact_id,marker) VALUES (?,?)", [inserted.id,testMarker]);
+        await registerContactTest(tx,inserted.id,testMarker);
       });
     } else await dbRun(sql,args);
-  } catch {
-    console.error("[contact-request] database write failed");
+  } catch (error) {
+    const raw = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    console.error("[contact-request] database write failed", /^[A-Z0-9]{5}$/.test(raw) ? raw : "UNAVAILABLE");
     return { ok: false, kind: "submission", message: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам." };
   }
 

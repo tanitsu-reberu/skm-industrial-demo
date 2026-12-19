@@ -112,6 +112,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+        {message ? <p role="status" aria-live="polite" className="w-full rounded-md border border-border bg-surface p-3 text-sm text-white">{message}</p> : null}
         <Button type="button" variant="secondary" disabled={isPending} onClick={() => setTestConfirmation(false)}>Отправить тестовую заявку</Button>
         <Button type="button" variant="secondary" disabled={isPending || !snapshot.testCount} onClick={() => setTestConfirmation(true)}>
           <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Удалить тестовые ({snapshot.testCount})

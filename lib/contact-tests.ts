@@ -1,9 +1,17 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { dbTransaction, dbTxAll, dbTxRun } from "@/lib/db";
+import { dbTransaction, dbTxAll, dbTxRun, dbTxGet, type DbTxExecutor } from "@/lib/db";
 
 export function newContactTestMarker() {
   return `[SKM-TECH-CHECK:${randomUUID()}]`;
+}
+
+export async function registerContactTest(tx: DbTxExecutor, contactId: number, marker: string) {
+  // dbTxRun appends RETURNING id for PostgreSQL inserts. This table deliberately
+  // has contact_id as its primary key, so return that column explicitly.
+  const row = await dbTxGet<{ contact_id: number | string }>(tx,
+    "INSERT INTO contact_request_tests (contact_id,marker) VALUES (?,?) RETURNING contact_id", [contactId,marker]);
+  if (!row) throw new Error("Test registration returned no contact id");
 }
 
 /** Registry membership AND the exact stored marker are required. No keyword matching. */
