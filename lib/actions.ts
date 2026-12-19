@@ -13,7 +13,8 @@ import {
   hasAdminPanelAccess,
 } from "@/lib/auth";
 import { createHash } from "node:crypto";
-import { dbGet, dbAll, dbRun, getAdminPanelPasswordHash, hasAdminPanelPassword, setAdminPanelPassword, type DbContactRequest, upsertUserByEmail } from "@/lib/db";
+import { dbGet, dbAll, dbRun, dbTransaction, dbTxGet, dbTxRun, getAdminPanelPasswordHash, hasAdminPanelPassword, setAdminPanelPassword, type DbContactRequest, upsertUserByEmail } from "@/lib/db";
+import { newContactTestMarker, removeRegisteredContactTests } from "@/lib/contact-tests";
 import { recordSecurityEvent, requestDiagnostics } from "@/lib/security-events";
 import { hashPassword, passwordNeedsRehash, verifyPassword } from "@/lib/password";
 import { verifyAdminAuthenticator } from "@/lib/totp";
@@ -25,7 +26,7 @@ import { headers } from "next/headers";
 export type ActionResult = { ok: boolean; message: string };
 export type ContactStatus = DbContactRequest["status"];
 export type AdminSnapshot = { contactRequests: DbContactRequest[]; page: number; pageSize: number;
-  total: number; counts: Record<ContactStatus, number>; status: ContactStatus; query: string };
+  total: number; counts: Record<ContactStatus, number>; status: ContactStatus; query: string; testCount: number };
 
 const contactRequestStatusSchema = z.enum(["new", "in_progress", "processed"]);
 
@@ -143,6 +144,11 @@ export async function revokeAdminPanelAccessAction() {
 }
 
 export async function createContactRequestAction(formData: FormData): Promise<ContactRequestResult> {
+  return submitContactRequest(formData);
+}
+
+// Test membership is an internal argument, never a public FormData flag.
+async function submitContactRequest(formData: FormData, testMarker?: string): Promise<ContactRequestResult> {
   const siteSettings = await getSiteSettings();
   if (siteSettings.maintenanceEnabled) {
     return { ok: false, kind: "unavailable", message: "Сайт на техническом обслуживании. Позвоните или напишите нам — контакты указаны на странице." };
@@ -160,18 +166,48 @@ export async function createContactRequestAction(formData: FormData): Promise<Co
     const fingerprint = createHash("sha256").update(JSON.stringify([name, phone.replace(/\D/g, ""), email, comment])).digest("hex");
     if (!(await reserveAttempt("contact:" + fingerprint, 60_000, 1))) return { ok: false, kind: "rate_limit", message: "Повторная заявка. Попробуйте через минуту." };
     const diagnostic = await requestDiagnostics();
-    await dbRun(
-      `INSERT INTO contact_requests (name, phone, email, comment, consent_version, consented_at, mail_next_attempt_at,
+    const sql = `INSERT INTO contact_requests (name, phone, email, comment, consent_version, consented_at, mail_next_attempt_at,
         diagnostic_ip_hash, diagnostic_agent, diagnostic_at)
-       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)`,
-      [name || null, phone, email || null, comment, contactConsentVersion, diagnostic.ipHash, diagnostic.agent],
-    );
+       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)`;
+    const args = [name || null, phone, email || null, comment, contactConsentVersion, diagnostic.ipHash, diagnostic.agent];
+    if (testMarker) {
+      await dbTransaction(async tx => {
+        const inserted = await dbTxGet<{ id: number }>(tx, `${sql} RETURNING id`,args);
+        if (!inserted) throw new Error("Contact insert returned no id");
+        await dbTxRun(tx, "INSERT INTO contact_request_tests (contact_id,marker) VALUES (?,?)", [inserted.id,testMarker]);
+      });
+    } else await dbRun(sql,args);
   } catch {
     console.error("[contact-request] database write failed");
     return { ok: false, kind: "submission", message: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам." };
   }
 
   return { ok: true, message: "Заявка принята. Мы свяжемся с вами." };
+}
+
+export async function createTestContactRequestAction(): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, message: "Недостаточно прав" };
+  const marker = newContactTestMarker();
+  const form = new FormData();
+  for (const [key,value] of Object.entries({ name: "СКМ — техническая проверка", phone: "+79011860812",
+    email: "i@ooo-skmoscow.ru", comment: `${marker}\nТехническая проверка доставки СКМ. Не является обращением клиента.`,
+    privacyConsent: "on", consentVersion: contactConsentVersion })) form.set(key,value);
+  const result = await submitContactRequest(form,marker);
+  if (result.ok) {
+    await recordSecurityEvent("contact.test_create", "success", admin.id);
+    revalidatePath("/admin");
+  }
+  return { ok: result.ok, message: result.ok ? `Тестовая заявка отправлена. Метка: ${marker}` : result.message };
+}
+
+export async function deleteTestContactRequestsAction(): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, message: "Недостаточно прав" };
+  const removed = await removeRegisteredContactTests();
+  await recordSecurityEvent("contact.test_delete", "success", admin.id, removed);
+  revalidatePath("/admin");
+  return { ok: true, message: `Удалено тестовых заявок: ${removed}.` };
 }
 
 export async function verifyAuthenticatorAction(formData: FormData): Promise<ActionResult> {
@@ -255,7 +291,7 @@ export async function getAdminSnapshot(input: { page?: number; query?: string; s
   const status = contactRequestStatusSchema.safeParse(input.status).data ?? "new";
   const query = String(input.query ?? "").trim().slice(0, 120);
   const pageSize = 25;
-  const empty = { contactRequests: [], page: 1, pageSize, total: 0, counts: { new: 0, in_progress: 0, processed: 0 }, status, query };
+  const empty = { contactRequests: [], page: 1, pageSize, total: 0, counts: { new: 0, in_progress: 0, processed: 0 }, status, query, testCount: 0 };
   if (!(await requireAdmin())) return empty;
   const pattern = `%${query.toLowerCase().replace(/[!%_]/g, value => "!" + value)}%`;
   const search = `(LOWER(COALESCE(name, '')) LIKE ? ESCAPE '!' OR LOWER(phone) LIKE ? ESCAPE '!'
@@ -272,5 +308,7 @@ export async function getAdminSnapshot(input: { page?: number; query?: string; s
   const contactRequests = await dbAll<DbContactRequest>(
     `SELECT * FROM contact_requests WHERE status = ? AND ${search} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
     [status, ...args, pageSize, (page - 1) * pageSize]);
-  return { contactRequests, page, pageSize, total, counts, status, query };
+  const testCount = Number((await dbGet<{ total: number }>(`SELECT count(*) AS total FROM contact_request_tests t
+    JOIN contact_requests r ON r.id=t.contact_id WHERE substr(r.comment,1,length(t.marker))=t.marker`))?.total ?? 0);
+  return { contactRequests, page, pageSize, total, counts, status, query, testCount };
 }

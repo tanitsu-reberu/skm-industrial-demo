@@ -37,6 +37,19 @@ test('idle backend disconnect is handled and the next request reconnects',async 
   assert.equal(f.connections(),2);
 });
 
+test('disconnect while a client is borrowed between statements is handled and not reused',async t=>{
+  const f=await fixture(t,socket=>socket.write(completed));
+  const client=await f.pool.connect();
+  await client.query('BEGIN');
+  const disconnected=once(client,'error');
+  for(const socket of f.sockets)socket.destroy();
+  await disconnected;
+  await assert.rejects(client.query('COMMIT'),/not queryable|closed|terminated|ended/i);
+  client.release(true);
+  await f.pool.query('SELECT 1');
+  assert.equal(f.connections(),2);
+});
+
 test('a late response after transaction timeout cannot contaminate the next borrower',async t=>{
   const seen=[];
   const f=await fixture(t,(socket,number,sql)=>{

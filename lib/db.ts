@@ -839,6 +839,10 @@ async function runMigrations() {
   await migrateCleaningService(client);
   await migrateAuditSqlite(client);
   await migrateContactPublicNumbers(client);
+  await client.executeMultiple(`CREATE TABLE IF NOT EXISTS contact_request_tests (
+    contact_id INTEGER PRIMARY KEY REFERENCES contact_requests(id) ON DELETE CASCADE,
+    marker TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`);
   await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS service_upload_lock (id INTEGER PRIMARY KEY CHECK (id = 1));
     INSERT OR IGNORE INTO service_upload_lock (id) VALUES (1);

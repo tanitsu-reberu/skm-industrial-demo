@@ -34,3 +34,9 @@ test('a failed send is surfaced once without automatically replaying a message',
   await assert.rejects(api.call('sendMessage',{chat_id:9,text:'Synthetic'}),{code:'TELEGRAM_UNAVAILABLE'});
   assert.equal(calls,1);
 });
+
+test('poll conflicts are distinguished without exposing Telegram response descriptions',async t=>{
+  const api=fixture(async()=>({ok:false,error_code:409,description:'synthetic secret which must never be logged'}));
+  t.after(()=>api.close());
+  await assert.rejects(api.call('getUpdates',{}),error=>error.code==='TELEGRAM_UNAVAILABLE'&&error.reason==='POLL_CONFLICT'&&!error.message.includes('secret'));
+});

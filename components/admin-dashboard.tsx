@@ -6,7 +6,7 @@ import type { AdminSnapshot } from "@/lib/actions";
 import type { DbContactRequest } from "@/lib/db";
 import { useRouter } from "next/navigation";
 import { FileText, Search, Trash2 } from "lucide-react";
-import { deleteContactRequestAction, updateContactRequestStatusAction } from "@/lib/actions";
+import { createTestContactRequestAction, deleteTestContactRequestsAction, deleteContactRequestAction, updateContactRequestStatusAction } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputWithIcon } from "@/components/ui/input-with-icon";
@@ -88,6 +88,16 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
 
   const newCount = counts.new;
 
+  function runTestAction(remove: boolean) {
+    if (!window.confirm(remove ? `Удалить только зарегистрированные тестовые заявки (${snapshot.testCount})?` :
+      "Отправить техническую заявку с публичными контактами СКМ на почту и в Telegram? Согласие на обработку этих данных будет отмечено.")) return;
+    startTransition(async () => {
+      const result = await (remove ? deleteTestContactRequestsAction() : createTestContactRequestAction());
+      setMessage(result.message);
+      if (result.ok) { setSelectedRequest(null); router.refresh(); }
+    });
+  }
+
   return (
     <section id="contact-requests" className="rounded-lg border border-border bg-card">
       <div className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
@@ -99,6 +109,14 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
         <span className="shrink-0 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm font-semibold text-white">
           Новых: {newCount}
         </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+        <Button type="button" variant="secondary" disabled={isPending} onClick={() => runTestAction(false)}>Отправить тестовую заявку</Button>
+        <Button type="button" variant="secondary" disabled={isPending || !snapshot.testCount} onClick={() => runTestAction(true)}>
+          <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Удалить тестовые ({snapshot.testCount})
+        </Button>
+        <p className="w-full text-xs leading-5 text-muted">Только проверки, созданные этой кнопкой, получают метку SKM-TECH-CHECK и попадают под массовое удаление. Обычные заявки сохраняются.</p>
       </div>
 
       <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between xl:gap-4">

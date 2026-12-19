@@ -54,6 +54,8 @@ async function guardWorker() {
       ['contact status', () => actions.updateContactRequestStatusAction(form({ requestId: String(contact.lastInsertRowid), status: 'processed' }))],
       ['contact delete', () => actions.deleteContactRequestAction(form({ requestId: String(removable.lastInsertRowid) }))],
       ['session revoke', () => security.revokeAdminSessionAction(form({ sessionHash: targetHash }))],
+      ['test contact create', () => actions.createTestContactRequestAction()],
+      ['test contact cleanup', () => actions.deleteTestContactRequestsAction()],
     ];
     async function business() {
       return JSON.stringify([
@@ -116,6 +118,28 @@ async function guardWorker() {
     await writes[6][1](); assert((await db.dbGet('SELECT revoked_at FROM admin_sessions WHERE token_hash=?', [targetHash])).revoked_at);
     assert.equal((await writes[2][1]()).ok, true);
     assert.equal((await services.adminDeleteServiceAction(form({ id: String(saved.serviceId) }))).ok, true);
+    assert.equal((await actions.createTestContactRequestAction()).ok, true);
+    const registered = await db.dbGet('SELECT * FROM contact_request_tests');
+    assert.match(registered.marker,/^\[SKM-TECH-CHECK:[0-9a-f-]{36}\]$/);
+    const ordinary = await db.dbRun('INSERT INTO contact_requests (phone,comment) VALUES (?,?)', ['+79990000002','Клиент: тест оборудования, не удалять']);
+    const publicSubmission = await actions.createContactRequestAction(form({ phone: '+79990000003', comment: registered.marker,
+      privacyConsent: 'on', consentVersion: load('lib/privacy-policy.ts').contactConsentVersion, testMarker: registered.marker }));
+    assert.equal(publicSubmission.ok,true);
+    assert.equal((await db.dbGet('SELECT count(*) AS n FROM contact_request_tests')).n,1,'Public FormData cannot enroll a request for deletion');
+    const mismatch = await db.dbRun('INSERT INTO contact_requests (phone,comment) VALUES (?,?)', ['+79990000004','Контроль: метка в сообщении не совпадает']);
+    await db.dbRun('INSERT INTO contact_request_tests (contact_id,marker) VALUES (?,?)',[mismatch.lastInsertRowid,'[SKM-TECH-CHECK:synthetic-mismatch]']);
+    assert.equal((await actions.getAdminSnapshot()).testCount,1);
+    assert.equal((await actions.deleteTestContactRequestsAction()).message,'Удалено тестовых заявок: 1.');
+    assert.equal(await db.dbGet('SELECT id FROM contact_requests WHERE id=?',[registered.contact_id]),undefined);
+    assert(await db.dbGet('SELECT id FROM contact_requests WHERE id=?',[ordinary.lastInsertRowid]));
+    assert(await db.dbGet('SELECT id FROM contact_requests WHERE id=?',[mismatch.lastInsertRowid]));
+    assert(await db.dbGet('SELECT id FROM contact_requests WHERE phone=?',['+79990000003']),'Even copied marker text is insufficient without registry membership');
+    assert.equal((await actions.deleteTestContactRequestsAction()).message,'Удалено тестовых заявок: 0.');
+    await db.dbExec("CREATE TRIGGER reject_test_registration BEFORE INSERT ON contact_request_tests BEGIN SELECT RAISE(ABORT,'Synthetic registry failure'); END");
+    const beforeFailedTest = (await db.dbGet('SELECT count(*) AS n FROM contact_requests')).n;
+    assert.equal((await actions.createTestContactRequestAction()).ok,false);
+    assert.equal((await db.dbGet('SELECT count(*) AS n FROM contact_requests')).n,beforeFailedTest,'Registration failure rolls the entire test request back');
+    await db.dbExec('DROP TRIGGER reject_test_registration');
     // Capability-reducing own-session close/logout keep their existing intentional policy.
     assert.equal((await actions.revokeAdminPanelAccessAction()).ok, true);
     assert.equal(await auth.hasAdminPanelAccess(admin.id), false);
@@ -127,7 +151,8 @@ async function guardWorker() {
     assert.equal((await services.adminSaveServiceAction(serviceForm({}))).ok, false);
     assert.equal(await business(), afterLogout);
     console.log(JSON.stringify({ deniedBusinessWrites: deniedChecks, fullAuthenticatedWrites: 7,
-      actualTotpLogin: true, actualSecondaryVerification: true, normalLogout: true, staleSaveDeniedWithoutDataWrite: true }));
+      actualTotpLogin: true, actualSecondaryVerification: true, normalLogout: true, staleSaveDeniedWithoutDataWrite: true,
+      testCleanupPreservesOrdinaryAndForgedMarkers: true, testRegistrationAtomic: true }));
   } finally { globalThis.skmLibsql?.close(); }
 }
 
@@ -164,7 +189,7 @@ if (process.argv.includes('--guard-worker')) {
     try {
       const result = execFileSync(process.execPath, [__filename, '--guard-worker'], { encoding: 'utf8', windowsHide: true,
         env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, SKM_ACTION_TEST_DIRECTORY: temporary } });
-      const proof = JSON.parse(result.trim()); assert.equal(proof.deniedBusinessWrites, 35);
+      const proof = JSON.parse(result.trim()); assert.equal(proof.deniedBusinessWrites, 45);
       assert.equal(proof.fullAuthenticatedWrites, 7); assert.equal(proof.staleSaveDeniedWithoutDataWrite, true);
       console.log('GUARD_EVIDENCE ' + JSON.stringify(proof));
     } finally {

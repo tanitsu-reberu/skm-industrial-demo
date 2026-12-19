@@ -43,6 +43,7 @@ function server(options={}) {
   'next/cache':{revalidatePath:deny},'next/headers':{headers:deny},
   '@/lib/privacy-policy':{contactConsentVersion:version,contactRequestsEnabled:options.enabled!==false},
   '@/lib/auth':new Proxy({},{get:()=>deny}),'@/lib/password':new Proxy({},{get:()=>deny}),
+  '@/lib/contact-tests':{newContactTestMarker:deny,removeRegisteredContactTests:deny},
   '@/lib/totp':{verifyAdminAuthenticator:deny},'@/lib/site-config':{},'@/lib/admin-network':{allowsAdminNetwork:deny},
   '@/lib/site-settings':{getSiteSettings:async()=>({maintenanceEnabled:!!options.maintenance})},
   '@/lib/security-events':{recordSecurityEvent:deny,requestDiagnostics:async()=>{diagnostic++;return {ipHash:'fixture-hash',agent:'Fixture/Unit'};}},
