@@ -34,6 +34,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
   const [selectedRequest, setSelectedRequest] = useState<AdminContactRequest | null>(null);
   const [query, setQuery] = useState(snapshot.query);
   const [message, setMessage] = useState("");
+  const [testConfirmation, setTestConfirmation] = useState<boolean | null>(null);
   const [isPending, startTransition] = useTransition();
   const visibleRequests = requests;
 
@@ -89,8 +90,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
   const newCount = counts.new;
 
   function runTestAction(remove: boolean) {
-    if (!window.confirm(remove ? `Удалить только зарегистрированные тестовые заявки (${snapshot.testCount})?` :
-      "Отправить техническую заявку с публичными контактами СКМ на почту и в Telegram? Согласие на обработку этих данных будет отмечено.")) return;
+    setTestConfirmation(null);
     startTransition(async () => {
       const result = await (remove ? deleteTestContactRequestsAction() : createTestContactRequestAction());
       setMessage(result.message);
@@ -112,12 +112,29 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-        <Button type="button" variant="secondary" disabled={isPending} onClick={() => runTestAction(false)}>Отправить тестовую заявку</Button>
-        <Button type="button" variant="secondary" disabled={isPending || !snapshot.testCount} onClick={() => runTestAction(true)}>
+        <Button type="button" variant="secondary" disabled={isPending} onClick={() => setTestConfirmation(false)}>Отправить тестовую заявку</Button>
+        <Button type="button" variant="secondary" disabled={isPending || !snapshot.testCount} onClick={() => setTestConfirmation(true)}>
           <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Удалить тестовые ({snapshot.testCount})
         </Button>
         <p className="w-full text-xs leading-5 text-muted">Только проверки, созданные этой кнопкой, получают метку SKM-TECH-CHECK и попадают под массовое удаление. Обычные заявки сохраняются.</p>
       </div>
+
+      <Dialog open={testConfirmation !== null} onOpenChange={open => { if (!open) setTestConfirmation(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{testConfirmation ? "Удаление тестовых заявок" : "Проверка доставки"}</DialogTitle>
+            <DialogDescription>{testConfirmation
+              ? `Будут удалены только зарегистрированные проверки: ${snapshot.testCount}. Обычные заявки сохранятся.`
+              : "Будет отправлена техническая заявка с публичными контактами СКМ: +79011860812, i@ooo-skmoscow.ru. Согласие на обработку этих данных будет отмечено. Заявка получит уникальную тестовую метку."}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-3">
+            <Button type="button" disabled={isPending} onClick={() => runTestAction(testConfirmation === true)}>
+              {testConfirmation ? "Подтвердить удаление тестовых" : "Подтвердить отправку"}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setTestConfirmation(null)}>Отмена</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
         <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
