@@ -58,6 +58,12 @@ class MailerTests(unittest.TestCase):
                 mailer.deliver()
         return updates, claims, clients, log.getvalue()
 
+    def test_technical_subject_has_separate_number_and_preserves_delivery_identity(self):
+        message = mailer.message(dict(id=30, public_number=1, is_test=True, name="Fixture", phone="1234567", email=None, comment="test"), Address(addr_spec="i@ooo-skmoscow.ru"), Address(addr_spec="i@ooo-skmoscow.ru"))
+        self.assertEqual(str(message["Subject"]), "СКМ — техническая проверка ТЕСТ-1")
+        self.assertEqual(str(message["Message-ID"]), "<skm-contact-30@service-skm.ru>")
+        self.assertIn("r.is_test", mailer.CLAIM)
+
     def test_public_subject_keeps_internal_message_id_and_claim_grants(self):
         message = mailer.message(dict(id=23, public_number=1, name="Fixture", phone="1234567", email=None, comment="test"), Address(addr_spec="i@ooo-skmoscow.ru"), Address(addr_spec="i@ooo-skmoscow.ru"))
         self.assertEqual(str(message["Subject"]), "СКМ — новая заявка с сайта №1")

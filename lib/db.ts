@@ -842,7 +842,13 @@ async function runMigrations() {
   await client.executeMultiple(`CREATE TABLE IF NOT EXISTS contact_request_tests (
     contact_id INTEGER PRIMARY KEY REFERENCES contact_requests(id) ON DELETE CASCADE,
     marker TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );`);
+  );
+  CREATE TRIGGER IF NOT EXISTS contact_test_registry_guard BEFORE INSERT ON contact_request_tests
+    WHEN NOT EXISTS(SELECT 1 FROM contact_requests WHERE id=NEW.contact_id AND is_test=1 AND substr(comment,1,length(NEW.marker))=NEW.marker)
+    BEGIN SELECT RAISE(ABORT,'Only server-created tests can be registered'); END;
+  CREATE TRIGGER IF NOT EXISTS contact_test_registry_update_guard BEFORE UPDATE ON contact_request_tests
+    WHEN NOT EXISTS(SELECT 1 FROM contact_requests WHERE id=NEW.contact_id AND is_test=1 AND substr(comment,1,length(NEW.marker))=NEW.marker)
+    BEGIN SELECT RAISE(ABORT,'Only server-created tests can be registered'); END;`);
   await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS service_upload_lock (id INTEGER PRIMARY KEY CHECK (id = 1));
     INSERT OR IGNORE INTO service_upload_lock (id) VALUES (1);
@@ -883,6 +889,7 @@ export type PublicDbUser = Omit<DbUser, "admin_panel_password">;
 export type DbContactRequest = {
   id: number;
   public_number: number | string;
+  is_test?: boolean | number;
   name: string | null;
   email: string | null;
   consent_version: string | null;
@@ -1024,6 +1031,33 @@ async function migrateContactPublicNumbers(client: Client) {
           WHEN NEW.last_value<OLD.last_value OR NEW.singleton IS NOT OLD.singleton
           BEGIN SELECT RAISE(ABORT,'Contact public counter cannot move backwards'); END;
         CREATE TRIGGER contact_public_counter_delete BEFORE DELETE ON contact_public_number_counter
+          BEGIN SELECT RAISE(ABORT,'Contact public counter cannot be deleted'); END;
+      `);
+    }
+    if (!columns.some(column => column.name === "is_test")) {
+      await tx.execute("ALTER TABLE contact_requests ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0 CHECK(is_test IN (0,1))");
+      const registry = await dbAllWith<{ name: string }>(tx, "SELECT name FROM sqlite_master WHERE type='table' AND name='contact_request_tests'");
+      if (registry.length) await tx.execute("UPDATE contact_requests SET is_test=1 WHERE EXISTS(SELECT 1 FROM contact_request_tests t WHERE t.contact_id=contact_requests.id AND substr(contact_requests.comment,1,length(t.marker))=t.marker)");
+      await tx.executeMultiple(`
+        DROP INDEX contact_public_number_unique;
+        CREATE UNIQUE INDEX contact_public_number_unique ON contact_requests(is_test,public_number);
+        CREATE TABLE contact_test_number_counter(singleton INTEGER PRIMARY KEY CHECK(singleton=1),last_value INTEGER NOT NULL CHECK(typeof(last_value)='integer' AND last_value>=0));
+        INSERT INTO contact_test_number_counter SELECT 1,coalesce(max(public_number),0) FROM contact_requests WHERE is_test=1;
+        DROP TRIGGER contact_public_number_insert;
+        DROP TRIGGER contact_public_number_update;
+        CREATE TRIGGER contact_public_number_insert AFTER INSERT ON contact_requests BEGIN
+          SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM contact_public_number_counter WHERE singleton=1) OR NOT EXISTS(SELECT 1 FROM contact_test_number_counter WHERE singleton=1) THEN RAISE(ABORT,'Contact public counter is missing') END;
+          UPDATE contact_public_number_counter SET last_value=last_value+1 WHERE singleton=1 AND NEW.is_test=0;
+          UPDATE contact_test_number_counter SET last_value=last_value+1 WHERE singleton=1 AND NEW.is_test=1;
+          UPDATE contact_requests SET public_number=CASE WHEN NEW.is_test=1 THEN (SELECT last_value FROM contact_test_number_counter WHERE singleton=1) ELSE (SELECT last_value FROM contact_public_number_counter WHERE singleton=1) END WHERE id=NEW.id;
+        END;
+        CREATE TRIGGER contact_public_number_update BEFORE UPDATE OF public_number,is_test ON contact_requests
+          WHEN NEW.is_test IS NOT OLD.is_test OR (OLD.public_number IS NOT NULL AND NEW.public_number IS NOT OLD.public_number)
+          BEGIN SELECT RAISE(ABORT,'Contact public number and kind are immutable'); END;
+        CREATE TRIGGER contact_test_counter_update BEFORE UPDATE ON contact_test_number_counter
+          WHEN NEW.last_value<OLD.last_value OR NEW.singleton IS NOT OLD.singleton
+          BEGIN SELECT RAISE(ABORT,'Contact public counter cannot move backwards'); END;
+        CREATE TRIGGER contact_test_counter_delete BEFORE DELETE ON contact_test_number_counter
           BEGIN SELECT RAISE(ABORT,'Contact public counter cannot be deleted'); END;
       `);
     }

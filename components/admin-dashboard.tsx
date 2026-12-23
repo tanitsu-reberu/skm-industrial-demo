@@ -1,4 +1,5 @@
 "use client";
+import { contactNumber } from "@/lib/contact-number.mjs";
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -72,7 +73,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
   }
 
   function deleteRequest(request: AdminContactRequest) {
-    if (!window.confirm(`Удалить заявку №${request.public_number}?`)) return;
+    if (!window.confirm(`Удалить заявку №${contactNumber(request.public_number, request.is_test)}?`)) return;
 
     const formData = new FormData();
     formData.set("requestId", String(request.id));
@@ -117,7 +118,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
         <Button type="button" variant="secondary" disabled={isPending || !snapshot.testCount} onClick={() => setTestConfirmation(true)}>
           <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Удалить тестовые ({snapshot.testCount})
         </Button>
-        <p className="w-full text-xs leading-5 text-muted">Только проверки, созданные этой кнопкой, получают метку SKM-TECH-CHECK и попадают под массовое удаление. Обычные заявки сохраняются.</p>
+        <p className="w-full text-xs leading-5 text-muted">Проверки получают отдельные номера ТЕСТ-1, ТЕСТ-2 и метку SKM-TECH-CHECK. Номера клиентов не расходуются. Массовое удаление сохраняет обычные заявки.</p>
       </div>
 
       <Dialog open={testConfirmation !== null} onOpenChange={open => { if (!open) setTestConfirmation(null); }}>
@@ -126,7 +127,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
             <DialogTitle>{testConfirmation ? "Удаление тестовых заявок" : "Проверка доставки"}</DialogTitle>
             <DialogDescription>{testConfirmation
               ? `Будут удалены только зарегистрированные проверки: ${snapshot.testCount}. Обычные заявки сохранятся.`
-              : "Будет отправлена техническая заявка с публичными контактами СКМ: +79011860812, i@ooo-skmoscow.ru. Согласие на обработку этих данных будет отмечено. Заявка получит уникальную тестовую метку."}</DialogDescription>
+              : "Будет отправлена техническая заявка с публичными контактами СКМ: +79011860812, i@ooo-skmoscow.ru. Согласие на обработку этих данных будет отмечено. Проверка получит отдельный номер ТЕСТ и уникальную метку, не расходуя номера клиентов."}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap gap-3">
             <Button type="button" disabled={isPending} onClick={() => runTestAction(testConfirmation === true)}>
@@ -186,7 +187,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
               <TableRow key={request.id}>
                 <TableCell>
                   <p className="font-medium text-white">{request.name || "Без имени"}</p>
-                  <p className="text-xs text-muted">Заявка №{request.public_number}</p>
+                  <p className="text-xs text-muted">Заявка №{contactNumber(request.public_number, request.is_test)}</p>
                   <p className="mt-1 text-sm text-muted">{request.phone}</p>
                   {request.email ? <p className="break-all text-sm text-muted">{request.email}</p> : null}
                   {request.consent_version ? <p className="text-xs text-muted">Согласие от {request.consent_version}</p> : null}
@@ -222,7 +223,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-medium text-white">{request.name || "Без имени"}</p>
-                  <p className="text-xs text-muted">Заявка №{request.public_number}</p>
+                  <p className="text-xs text-muted">Заявка №{contactNumber(request.public_number, request.is_test)}</p>
                 <p className="mt-1 text-sm text-muted">{request.phone}</p>
                   {request.email ? <p className="break-all text-sm text-muted">{request.email}</p> : null}
                   {request.consent_version ? <p className="text-xs text-muted">Согласие от {request.consent_version}</p> : null}
@@ -248,7 +249,7 @@ function ContactRequestsPanel({ snapshot }: { snapshot: AdminSnapshot }) {
           {selectedRequest ? (
             <>
               <DialogHeader>
-                <DialogTitle>Заявка №{selectedRequest.public_number}</DialogTitle>
+                <DialogTitle>Заявка №{contactNumber(selectedRequest.public_number, selectedRequest.is_test)}</DialogTitle>
                 <DialogDescription>
                   {selectedRequest.name || "Без имени"} · {selectedRequest.phone} · {formatDate(selectedRequest.created_at)}
                 </DialogDescription>

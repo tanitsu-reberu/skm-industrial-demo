@@ -29,11 +29,26 @@ test('SQLite backup restores public and internal high-water after highest contac
  const schema=(await db.execute("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END")).rows;
  const restored=open(t);
  for(const row of schema.filter(r=>r.type==='table'))await restored.execute(row.sql);
- for(const table of ['contact_requests','contact_public_number_counter']){const result=await db.execute('SELECT * FROM '+table);for(const row of result.rows)await restored.execute({sql:'INSERT INTO '+table+'('+result.columns.join(',')+') VALUES('+result.columns.map(()=>'?').join(',')+')',args:result.columns.map(c=>row[c])});}
+ for(const table of ['contact_requests','contact_public_number_counter','contact_test_number_counter']){const result=await db.execute('SELECT * FROM '+table);for(const row of result.rows)await restored.execute({sql:'INSERT INTO '+table+'('+result.columns.join(',')+') VALUES('+result.columns.map(()=>'?').join(',')+')',args:result.columns.map(c=>row[c])});}
  const seq=(await db.execute("SELECT seq FROM sqlite_sequence WHERE name='contact_requests'")).rows[0].seq;await restored.execute({sql:"UPDATE sqlite_sequence SET seq=? WHERE name='contact_requests'",args:[seq]});
  for(const row of schema.filter(r=>r.type!=='table'))await restored.execute(row.sql);
  await restored.execute('INSERT INTO contact_requests(name) VALUES(\'Next real\')');assert.deepEqual(await rows(restored),[[1,1],[2,2],[4,4]]);
 });
+test('SQLite technical numbers never consume or renumber client numbers, including rollback and deletion',async t=>{
+ const db=await fixture(t);await migrate(db);
+ await db.execute("INSERT INTO contact_requests(name,is_test) VALUES('test',1)");
+ await db.execute("INSERT INTO contact_requests(name) VALUES('client')");
+ await db.execute("INSERT INTO contact_requests(name,is_test) VALUES('test2',1)");
+ const numbers=(await db.execute('SELECT public_number,is_test FROM contact_requests ORDER BY id')).rows.map(r=>[Number(r.public_number),Number(r.is_test)]);
+ assert.deepEqual(numbers,[[1,1],[1,0],[2,1]]);
+ await assert.rejects(db.execute('UPDATE contact_requests SET is_test=0 WHERE id=1'),/immutable/);
+ await db.execute('DELETE FROM contact_requests WHERE is_test=1');
+ const tx=await db.transaction('write');await tx.execute("INSERT INTO contact_requests(name,is_test) VALUES('rollback',1)");await tx.rollback();tx.close();
+ await db.execute("INSERT INTO contact_requests(name) VALUES('client2')");
+ assert.deepEqual(await rows(db),[[2,1],[4,2]]);
+ assert.equal(Number((await db.execute('SELECT last_value FROM contact_test_number_counter')).rows[0].last_value),2);
+});
+
 test('Mini API schema retains public number but preserves internal id; legacy payload remains readable',()=>{
  const fixture={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(root,'components/telegram/types.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','module','exports',code)(require,fixture,fixture.exports);
  const input={id:'23',public_number:'1',name:'Real',created_at:'2026-12-10T00:00:00Z',last_activity_at:'2026-12-10T00:00:00Z',status:'new',view:'new',activity_seq:'1',read_through_seq:'0',answered_through_seq:'0',content_version:'1'};assert.equal(fixture.exports.summarySchema.parse(input).public_number,'1');assert.equal(fixture.exports.summarySchema.parse(input).id,'23');delete input.public_number;assert.equal(fixture.exports.summarySchema.parse(input).id,'23');

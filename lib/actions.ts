@@ -167,9 +167,9 @@ async function submitContactRequest(formData: FormData, testMarker?: string): Pr
     if (!(await reserveAttempt("contact:" + fingerprint, 60_000, 1))) return { ok: false, kind: "rate_limit", message: "Повторная заявка. Попробуйте через минуту." };
     const diagnostic = await requestDiagnostics();
     const sql = `INSERT INTO contact_requests (name, phone, email, comment, consent_version, consented_at, mail_next_attempt_at,
-        diagnostic_ip_hash, diagnostic_agent, diagnostic_at)
-       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)`;
-    const args = [name || null, phone, email || null, comment, contactConsentVersion, diagnostic.ipHash, diagnostic.agent];
+        diagnostic_ip_hash, diagnostic_agent, diagnostic_at${testMarker ? ", is_test" : ""})
+       VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP${testMarker ? ", ?" : ""})`;
+    const args = [name || null, phone, email || null, comment, contactConsentVersion, diagnostic.ipHash, diagnostic.agent, ...(testMarker ? [1] : [])];
     if (testMarker) {
       await dbTransaction(async tx => {
         const inserted = await dbTxGet<{ id: number }>(tx, `${sql} RETURNING id`,args);
@@ -310,6 +310,6 @@ export async function getAdminSnapshot(input: { page?: number; query?: string; s
     `SELECT * FROM contact_requests WHERE status = ? AND ${search} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
     [status, ...args, pageSize, (page - 1) * pageSize]);
   const testCount = Number((await dbGet<{ total: number }>(`SELECT count(*) AS total FROM contact_request_tests t
-    JOIN contact_requests r ON r.id=t.contact_id WHERE substr(r.comment,1,length(t.marker))=t.marker`))?.total ?? 0);
+    JOIN contact_requests r ON r.id=t.contact_id WHERE r.is_test AND substr(r.comment,1,length(t.marker))=t.marker`))?.total ?? 0);
   return { contactRequests, page, pageSize, total, counts, status, query, testCount };
 }

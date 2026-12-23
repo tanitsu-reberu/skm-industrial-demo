@@ -123,11 +123,13 @@ async function guardWorker() {
     assert.match(registered.marker,/^\[SKM-TECH-CHECK:[0-9a-f-]{36}\]$/);
     const ordinary = await db.dbRun('INSERT INTO contact_requests (phone,comment) VALUES (?,?)', ['+79990000002','Клиент: тест оборудования, не удалять']);
     const publicSubmission = await actions.createContactRequestAction(form({ phone: '+79990000003', comment: registered.marker,
-      privacyConsent: 'on', consentVersion: load('lib/privacy-policy.ts').contactConsentVersion, testMarker: registered.marker }));
+      privacyConsent: 'on', consentVersion: load('lib/privacy-policy.ts').contactConsentVersion, testMarker: registered.marker, is_test: '1' }));
     assert.equal(publicSubmission.ok,true);
     assert.equal((await db.dbGet('SELECT count(*) AS n FROM contact_request_tests')).n,1,'Public FormData cannot enroll a request for deletion');
-    const mismatch = await db.dbRun('INSERT INTO contact_requests (phone,comment) VALUES (?,?)', ['+79990000004','Контроль: метка в сообщении не совпадает']);
+    assert.equal((await db.dbGet('SELECT is_test FROM contact_requests WHERE phone=?',['+79990000003'])).is_test,0,'Public input cannot select test numbering');
+    const mismatch = await db.dbRun('INSERT INTO contact_requests (phone,comment,is_test) VALUES (?,?,1)', ['+79990000004','[SKM-TECH-CHECK:synthetic-mismatch]']);
     await db.dbRun('INSERT INTO contact_request_tests (contact_id,marker) VALUES (?,?)',[mismatch.lastInsertRowid,'[SKM-TECH-CHECK:synthetic-mismatch]']);
+    await db.dbRun('UPDATE contact_requests SET comment=? WHERE id=?',['Контроль: метка в сообщении не совпадает',mismatch.lastInsertRowid]);
     assert.equal((await actions.getAdminSnapshot()).testCount,1);
     assert.equal((await actions.deleteTestContactRequestsAction()).message,'Удалено тестовых заявок: 1.');
     assert.equal(await db.dbGet('SELECT id FROM contact_requests WHERE id=?',[registered.contact_id]),undefined);
