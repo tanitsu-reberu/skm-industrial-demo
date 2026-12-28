@@ -273,19 +273,27 @@ class BoundaryTests(unittest.TestCase):
                    "permittunnel"}
         for filename in ("source-sshd.conf", "offsite-sshd.conf"):
             with self.subTest(filename=filename):
-                in_match = False
+                match = None
+                keepalives = []
                 directives = []
                 for line in (BACKUP / filename).read_text().splitlines():
                     line = line.split("#", 1)[0].strip()
                     if not line:
                         continue
-                    keyword = line.split()[0].lower()
+                    keyword, *values = line.split()
+                    keyword = keyword.lower()
                     directives.append(keyword)
                     if keyword == "match":
-                        in_match = True
-                    elif in_match:
+                        match = values
+                    elif keyword in {"clientaliveinterval", "clientalivecountmax"}:
+                        # The tunnel liveness policy is specific to the reverse backup user.
+                        self.assertEqual(match, ["User", "skm_site_backup"])
+                        keepalives.append((keyword, values))
+                    elif match is not None:
                         self.assertIn(keyword, allowed, filename + ": " + line)
-                self.assertTrue(in_match)
+                expected = [("clientaliveinterval", ["30"]), ("clientalivecountmax", ["3"])]
+                self.assertCountEqual(keepalives, expected if filename == "offsite-sshd.conf" else [])
+                self.assertIsNotNone(match)
                 self.assertIn("forcecommand", directives)
                 self.assertNotIn("permituserenvironment", directives)
 

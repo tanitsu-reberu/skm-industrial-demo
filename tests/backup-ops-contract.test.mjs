@@ -32,18 +32,14 @@ test("health is the only SMTP credential unit; maintenance stays bounded and sha
   assert(!read("skm-site-backup.service").includes("smtp-password"));
 });
 
-test("baseline backup/source and restore outside approved Telegram containment stay unchanged", () => {
-  for (const name of ["backup.py", "source.py", "restore.py"]) {
-    const baseline = execFileSync("git", ["show", `f4d98f4:deploy/backup/${name}`], { cwd: root, windowsHide: true });
-    let current = fs.readFileSync(new URL("../deploy/backup/" + name, import.meta.url), "utf8").replaceAll("\r\n", "\n");
-    if (name === "restore.py") {
-      const start = current.indexOf('            if "telegram_auth_state" in tables:');
-      const end = current.indexOf('            run([PG + "pg_amcheck",', start);
-      assert(start > 0 && end > start);
-      current = current.slice(0, start) + current.slice(end);
-    }
-    const hash = data => createHash("sha256").update(data.toString().replaceAll("\r\n", "\n")).digest("hex");
-    assert.equal(hash(current), hash(baseline), name);
+test("backup, source, full restore containment and watchdog match the reviewed recovery release", () => {
+  // 7e5c927 added type hints and Telegram isolation in restore. 5812934 added
+  // the watchdog and prevented a fresh snapshot from masking a failed restore.
+  const reference = "581293474bbfb50b2fe397bed695da76e3672580";
+  const hash = data => createHash("sha256").update(data.toString().replaceAll("\r\n", "\n")).digest("hex");
+  for (const name of ["backup.py", "source.py", "restore.py", "watchdog.py"]) {
+    const baseline = execFileSync("git", ["show", `${reference}:deploy/backup/${name}`], { cwd: root, windowsHide: true });
+    assert.equal(hash(read(name)), hash(baseline), name);
   }
 });
 

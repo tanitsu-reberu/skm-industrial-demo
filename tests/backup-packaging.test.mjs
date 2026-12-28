@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const expected = ["backup.py", "common.py", "forced.py", "health.py", "maintenance.py", "ops.py", "restore.py", "source.py"]
+const expected = ["backup.py", "common.py", "forced.py", "health.py", "maintenance.py", "ops.py", "restore.py", "source.py", "watchdog.py"]
   .map(name => "deploy/backup/" + name);
 
 function git(args, env = process.env) {

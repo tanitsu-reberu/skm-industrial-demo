@@ -52,9 +52,14 @@ class DatabaseAdminTests(unittest.TestCase):
             manifest.write_text(json.dumps(proof), encoding="utf-8")
             backup.chmod(0o600)
             manifest.chmod(0o600)
-            with self.assertRaises(subprocess.SubprocessError):
+            # On an isolated Linux runner pg_restore can read the synthetic archive
+            # directly. Keep the existing Docker fixture as the default.
+            command = ("pg_restore",) if os.environ.get("SKM_TEST_LOCAL_PG_RESTORE") == "1" else (
+                "docker", "exec", "-i", os.environ.get("SKM_TEST_PG_CONTAINER", "skm-audit-pg-20261125"), "pg_restore")
+            with self.assertRaises(subprocess.CalledProcessError) as rejected:
                 admin.retire_sql(str(backup), checksum, str(manifest), "closure_570e5006",
-                                 restore_command=("docker", "exec", "-i", os.environ.get("SKM_TEST_PG_CONTAINER", "skm-audit-pg-20261125"), "pg_restore"))
+                                 restore_command=command)
+            self.assertEqual(rejected.exception.returncode, 1)
             with self.assertRaises(ValueError):
                 admin.retire_sql(str(backup), checksum, str(manifest), "wrong_fixture")
 
