@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { advantageCards } from "@/lib/services";
+import { popularCard } from "@/lib/service-cards";
 import { getPublicServices } from "@/lib/services-db";
 import { faqJsonLd } from "@/lib/structured-data";
 
@@ -164,7 +165,7 @@ export default async function HomePage() {
                 </Link>
               </Button>
             </div>
-            <PopularServicesGrid services={services.slice(0, 3)} />
+            <PopularServicesGrid services={services.slice(0, 3).map(popularCard)} />
             {/* SEO: every service is one click from the home page (previously only three were linked). */}
             <nav data-no-snow aria-label="Все услуги" className="mt-8 border-t border-border pt-6">
               <p className="text-sm font-medium text-white">Все направления работ</p>

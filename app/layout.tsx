@@ -83,7 +83,7 @@ export default async function RootLayout({
   const settings = await getSiteSettings();
   const miniShell = requestHeaders.get("x-skm-shell") === "telegram";
   return (
-    <html lang="ru" className="dark">
+    <html lang="ru" className="dark" data-scroll-behavior="smooth">
       <head>
         <link rel="preload" href="/logo.webp" as="image" type="image/webp" />
         <style nonce={(await headers()).get("x-nonce") ?? undefined} dangerouslySetInnerHTML={{ __html: criticalCss }} />

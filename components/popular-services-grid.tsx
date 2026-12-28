@@ -6,14 +6,14 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { Service } from "@/lib/services";
+import type { PopularCard } from "@/lib/service-cards";
 import { formatMoney } from "@/lib/utils";
 
-export function PopularServicesGrid({ services }: { services: Service[] }) {
+export function PopularServicesGrid({ services }: { services: PopularCard[] }) {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
   return (
-    <div className="grid auto-rows-fr gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
       {services.map((service) => {
         const isSelected = selectedSlug === service.slug;
 
@@ -31,7 +31,7 @@ export function PopularServicesGrid({ services }: { services: Service[] }) {
               <Badge className="transition-colors duration-250 group-hover:border-primary/50">
                 {service.category}
               </Badge>
-              <CardTitle className="mt-4 line-clamp-2">{service.title}</CardTitle>
+              <CardTitle className="catalog-full-title mt-4">{service.title}</CardTitle>
               <CardDescription className="line-clamp-3">{service.shortDescription}</CardDescription>
             </CardHeader>
             <CardContent className="mt-auto flex shrink-0 flex-col gap-3 border-t border-border py-4 sm:flex-row sm:items-center sm:justify-between md:py-5">

@@ -105,7 +105,8 @@ test('catalog resolves data before returning its synchronous child directly, wit
   await Promise.resolve();
   assert.equal(calls, 1);
   assert.equal(settled, false, 'No catalogue shell before data is available');
-  const services = [{ ...load('lib/services.ts').services[0], slug: 'fixture-only', title: 'Resolved fixture' }];
+  const services = [{ ...load('lib/services.ts').services[0], slug: 'fixture-only', title: 'Resolved fixture',
+    seoKeywords: 'editor-only', updatedAt: '2026-12-28', sortOrder: 10 }];
   resolveServices(services);
   const catalog = await pending;
   assert.notEqual(catalog.type, React.Suspense);
@@ -122,7 +123,9 @@ test('catalog resolves data before returning its synchronous child directly, wit
   assert(tree.some(node => node.type === 'h1'));
   const filter = tree.find(node => node.type === load('components/service-filter.tsx').ServiceFilter);
   assert(filter);
-  assert.equal(filter.props.services, services);
+  const {slug, title, shortDescription, category, price, estimatedDuration, image, included} = services[0];
+  assert.deepEqual(filter.props.services, [{slug, title, shortDescription, category, price, estimatedDuration, image, included}]);
+  assert.deepEqual(filter.props.categories, load('lib/services.ts').serviceCategories);
   assert.equal(calls, 1);
   // Render the actual resolved child through PageTransition/ServiceFilter, rather
   // than checking only the outer page element. Automatic route ancestors are
@@ -146,7 +149,8 @@ test('home awaits public services before returning its complete heading and nati
   const pending = page().then(value => { settled = true; return value; });
   await Promise.resolve();
   assert.equal(settled, false);
-  const services = [{ slug: 'fixture-only', title: 'Resolved fixture' }];
+  const services = [{ ...load('lib/services.ts').services[0], slug: 'fixture-only', title: 'Resolved fixture',
+    seoKeywords: 'editor-only', updatedAt: '2026-12-28', sortOrder: 10 }];
   resolveServices(services);
   const body = await pending;
   function descendants(node) {
@@ -159,5 +163,6 @@ test('home awaits public services before returning its complete heading and nati
   assert(!tree.some(node => node.type === React.Suspense));
   const popular = tree.find(node => node.type === load('components/popular-services-grid.tsx').PopularServicesGrid);
   assert(popular);
-  assert.deepEqual(popular.props.services, services);
+  const {slug, title, shortDescription, category, price} = services[0];
+  assert.deepEqual(popular.props.services, [{slug, title, shortDescription, category, price}]);
 });

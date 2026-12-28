@@ -239,6 +239,10 @@ textarea {
   line-height: 1.35;
 }
 
+.catalog-card-title.catalog-full-title {
+  display: block;
+  overflow-wrap: anywhere;
+}
 .catalog-card-description {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -565,8 +569,37 @@ html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
   transition: none;
 }
 
+/* The entrance must release transform afterwards for card hover and press. */
 .catalog-stagger-item {
-  animation: catalog-enter 520ms var(--ease-glide) both;
+  animation: catalog-enter 340ms var(--ease-glide) backwards;
+}
+
+.catalog-stagger-item:focus-within {
+  opacity: 1 !important;
+}
+
+.catalog-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .catalog-search:focus-within::after {
+    content: "";
+    position: absolute;
+    inset: auto 0.5rem 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #ff8288, transparent);
+    pointer-events: none;
+    transform-origin: left;
+    opacity: 0;
+    animation: catalog-focus 460ms var(--ease-premium);
+  }
+}
+
+@keyframes catalog-focus {
+  from { opacity: 0; transform: scaleX(0); }
+  35% { opacity: 1; }
+  to { opacity: 0; transform: scaleX(1); }
 }
 
 .skm-caret {
@@ -837,6 +870,10 @@ html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
     scroll-behavior: auto;
   }
 
+  .catalog-tools .smooth-tab:active {
+    transform: none;
+  }
+
   *,
   *::before,
   *::after {
@@ -878,6 +915,10 @@ html[data-snow-paused="true"] .winter-hat * { animation-play-state: paused; }
 
 /* Keep content visible if client JS fails before animated islands hydrate. */
 @media (scripting: none) {
+  .catalog-tools {
+    display: none;
+  }
+
   .skm-accordion-list {
     display: none;
   }
