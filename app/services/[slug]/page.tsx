@@ -97,7 +97,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
     <PageTransition>
       <JsonLd data={serviceJsonLd(service)} />
       <JsonLd data={breadcrumbJsonLd(breadcrumbItems)} />
-      <main className="section-shell py-10 md:py-14 lg:py-16">
+      <main className="section-shell py-10 [overflow-wrap:anywhere] md:py-14 lg:py-16">
         <div className="skm-stagger-block" style={{ animationDelay: "0ms" }}>
           <Breadcrumbs items={breadcrumbItems} />
         </div>
