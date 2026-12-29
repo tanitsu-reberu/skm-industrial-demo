@@ -7,6 +7,13 @@ export const siteConfig = {
   legalAddress: "129164, г. Москва, вн. г. муниципальный округ Алексеевский, бульвар Ракетный, д. 16",
   director: "Павленко Дмитрий Александрович",
   shortName: "СКМ",
+  businessName: "Сервис Компрессорных Машин",
+  office: {
+    address: "Ракетный бульвар, д. 16, этаж 7, офис 714",
+    opens: "09:00",
+    closes: "18:00",
+    mapUrl: "https://yandex.ru/maps/org/servis_kompressornykh_mashin/10730181897/",
+  },
   logoPath: "/logo.png",
   phone: "+7 901 186-08-12",
   phoneHref: "tel:+79011860812",

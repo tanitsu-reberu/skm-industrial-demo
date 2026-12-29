@@ -13,7 +13,8 @@ test('analytics covers the entire published catalogue and articles without openi
   const paths = ['/', '/services', '/contacts', '/politika', '/polezno',
     ...load('lib/services.ts').services.map(s => '/services/' + s.slug),
     ...load('lib/articles.ts').articles.map(a => '/polezno/' + a.slug)];
-  assert.equal(new Set(paths).size,23);
+  assert.equal(paths.length,26);
+  assert.equal(new Set(paths).size,paths.length);
   assert.equal(analyticsPath('/services/3d-vent'), '/services/3d-vent');
   for (const path of paths) assert.equal(analyticsPath(path), path);
   for (const path of ['/admin', '/admin/requests', '/api/contact', '/login', '/telegram', '/telegram/requests/1',

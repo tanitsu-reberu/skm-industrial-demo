@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Mail, Phone } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 import { PageTransition } from "@/components/page-transition";
 import { ContactDialog } from "@/components/contact-dialog";
 import { TypewriterText } from "@/components/typewriter-text";
@@ -56,7 +56,18 @@ export default function ContactsPage() {
               <span className="min-w-0"><span className="block text-sm text-muted">Электронная почта</span><span className="mt-1 block break-all text-lg font-semibold text-white">{siteConfig.email}</span></span>
             </a>
           </div>
-          <p className="skm-stagger-block mt-5 text-sm leading-7 text-muted" style={{ animationDelay: "270ms" }}>Выездные работы — круглосуточно по предварительному согласованию. Время консультации и выезда уточняется при обращении. Юридический адрес указан для идентификации компании и корреспонденции; приём посетителей согласуется заранее.</p>
+          <section aria-labelledby="office" data-no-snow="" className="skm-stagger-block mt-4 rounded-lg border border-border bg-card p-5 sm:flex sm:items-center sm:justify-between sm:gap-6" style={{ animationDelay: "270ms" }}>
+            <div>
+              <h2 id="office" className="font-semibold text-white">Офис СКМ в Москве</h2>
+              <p className="mt-1 leading-7">Москва, {siteConfig.office.address}</p>
+              <p className="mt-1 text-sm leading-6 text-muted">Пн–пт с {siteConfig.office.opens} до {siteConfig.office.closes}. Встречу согласуйте заранее.</p>
+            </div>
+            <a href={siteConfig.office.mapUrl} target="_blank" rel="noopener noreferrer" className="focus-ring mt-2 inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-medium underline underline-offset-4 hover:text-white sm:mt-0">
+              <MapPin aria-hidden="true" className="h-5 w-5" />
+              Открыть в Яндекс Картах
+            </a>
+          </section>
+          <p className="skm-stagger-block mt-4 text-sm leading-7 text-muted" style={{ animationDelay: "300ms" }}>Выездные работы проводим круглосуточно по предварительному согласованию. Время консультации и выезда уточните при обращении.</p>
           <div className="skm-stagger-block" style={{ animationDelay: "325ms" }}>
             <ContactDialog><Button className="mt-5">Связаться</Button></ContactDialog>
           </div>

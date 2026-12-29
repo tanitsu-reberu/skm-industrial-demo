@@ -11,7 +11,9 @@ export function organizationJsonLd() {
     name: siteConfig.companyName,
     legalName: siteConfig.legalName,
     taxID: siteConfig.inn,
-    alternateName: siteConfig.shortName,
+    alternateName: [siteConfig.shortName, siteConfig.businessName],
+    hasMap: siteConfig.office.mapUrl,
+    sameAs: [siteConfig.office.mapUrl],
     url: siteUrl,
     logo: `${siteUrl}/logo.png`,
     image: `${siteUrl}/logo.png`,
@@ -23,16 +25,30 @@ export function organizationJsonLd() {
       "@type": "PostalAddress",
       postalCode: "129164",
       addressLocality: "Москва",
-      streetAddress: "бульвар Ракетный, д. 16",
+      streetAddress: siteConfig.office.address,
       addressCountry: "RU",
     },
     areaServed: ["Москва", "Московская область"],
     openingHoursSpecification: {
       "@type": "OpeningHoursSpecification",
-      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-      opens: "00:00",
-      closes: "23:59",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      opens: siteConfig.office.opens,
+      closes: siteConfig.office.closes,
     },
+  };
+}
+
+// Google's site name is declared once, on the canonical home page.
+export function websiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${siteUrl}/#website`,
+    url: `${siteUrl}/`,
+    name: siteConfig.shortName,
+    alternateName: siteConfig.businessName,
+    publisher: { "@id": `${siteUrl}/#organization` },
+    inLanguage: "ru-RU",
   };
 }
 

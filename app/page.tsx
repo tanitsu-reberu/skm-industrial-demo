@@ -15,7 +15,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { advantageCards } from "@/lib/services";
 import { popularCard } from "@/lib/service-cards";
 import { getPublicServices } from "@/lib/services-db";
-import { faqJsonLd } from "@/lib/structured-data";
+import { faqJsonLd, websiteJsonLd } from "@/lib/structured-data";
+import { articles } from "@/lib/articles";
 
 
 const stats = [
@@ -53,16 +54,17 @@ export default async function HomePage() {
   return (
     <PageTransition>
       <main>
+        <JsonLd data={websiteJsonLd()} />
         <JsonLd data={faqJsonLd()} />
         <section className="relative overflow-hidden border-b border-border">
           <ParticleBackground />
           <div className="home-hero-shell section-shell relative z-10 flex items-center py-10 sm:py-16">
-            <div className="max-w-4xl">
+            <div className="w-full min-w-0 max-w-4xl">
               <Badge className="hero-stagger mb-6 border-primary/40 bg-primary/10 text-white" style={{ animationDelay: "0ms" }}>
                 Вентиляция · Чиллеры · Чистые помещения
               </Badge>
               <h1
-                className="hero-stagger tablet-hero-title font-display text-[2.35rem] font-semibold leading-[1.05] text-white sm:text-5xl md:text-[2.75rem] lg:text-7xl"
+                className="hero-stagger tablet-hero-title font-display text-[clamp(1.875rem,9.4vw,2.35rem)] font-semibold leading-[1.05] text-white [overflow-wrap:anywhere] sm:text-5xl md:text-[2.75rem] lg:text-7xl"
                 style={{ animationDelay: "75ms" }}
               >
                 <TypewriterText
@@ -175,6 +177,24 @@ export default async function HomePage() {
                     <Link href={`/services/${service.slug}`} className="flex min-h-11 items-center text-muted underline-offset-4 transition-colors hover:text-white hover:underline">
                       {service.title}
                     </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <nav aria-label="Практические материалы" data-no-snow="" className="mt-5 border-t border-border pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <h2 className="text-base font-semibold text-white">Материалы с шаблонами Excel</h2>
+                <Link className="focus-ring inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-white" href="/polezno" prefetch={false}>
+                  Все материалы <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+              <ul className="mt-2 grid gap-3 md:grid-cols-3">
+                {articles.filter((item) => item.download).map((article) => (
+                  <li key={article.slug}>
+                    <a href={`/polezno/${article.slug}`} className="focus-ring smooth-card group flex h-full min-h-14 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm leading-6 text-white">
+                      {article.download}
+                      <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted transition-colors group-hover:text-white" />
+                    </a>
                   </li>
                 ))}
               </ul>

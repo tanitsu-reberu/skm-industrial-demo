@@ -49,7 +49,7 @@ export default function PrivacyPolicyPage() {
       <main className="section-shell py-12 sm:py-16">
         <article className="mx-auto max-w-3xl">
           <Badge>Документы</Badge>
-          <h1 className="mt-4 font-display text-3xl font-semibold leading-tight text-white sm:text-4xl">
+          <h1 className="mt-4 font-display text-[clamp(1.3125rem,6.65vw,1.875rem)] font-semibold leading-tight text-white [overflow-wrap:anywhere] sm:text-4xl">
             {policy.title.join(" ")}
           </h1>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">

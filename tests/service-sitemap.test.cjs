@@ -37,7 +37,7 @@ test('latest valid timestamp ignores invalid and absent inputs, preserving epoch
   assert.equal(latestValidModifiedAt(editorial, '2026-12-30T04:05:06Z').toISOString(), '2026-12-30T04:05:06.000Z');
 });
 
-test('sitemap selects real service dates without stamping custom services or other pages', async () => {
+test('sitemap dates only edited public pages, dated articles and services with known changes', async () => {
   const known = load('lib/services.ts').services.map(service => service.slug);
   const fixtures = known.map((slug, index) => ({ slug, updatedAt: index === 0 ? '2026-12-30T04:05:06Z' : index === 1 ? 'invalid' : '2026-11-22T00:00:00Z' }));
   fixtures.push({ slug: 'custom-valid', updatedAt: '2026-11-22T00:00:00Z' }, { slug: 'custom-invalid', updatedAt: 'invalid' }, { slug: 'constructor' });
@@ -53,7 +53,9 @@ test('sitemap selects real service dates without stamping custom services or oth
   for (const entry of result.filter(item => !new URL(item.url).pathname.startsWith('/services/'))) {
     const article = load('lib/articles.ts').articles.find(item => new URL(entry.url).pathname === '/polezno/' + item.slug);
     if (article) assert.equal(entry.lastModified.toISOString(), new Date(article.modified ?? article.published).toISOString());
-    else assert.equal(Object.hasOwn(entry, 'lastModified'), false);
+    else if (['/', '/polezno', '/contacts'].includes(new URL(entry.url).pathname)) {
+      assert.equal(entry.lastModified.toISOString(), editorial, entry.url);
+    } else assert.equal(Object.hasOwn(entry, 'lastModified'), false);
   }
 });
 
