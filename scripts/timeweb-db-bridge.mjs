@@ -54,6 +54,102 @@ function openChannel(client, request) {
   });
 }
 
+// Production shares one SSH connection (MaxSessions 10) between the Next
+// pool and two Telegram pools. Reserve two slots for sessions still closing.
+// Pool-side limits do the normal queuing. This independent bound also covers
+// simultaneous opens from other local clients and cancelled HTTP requests.
+const channelLimit = 8;
+const waitingLimit = 32;
+
+function forwardPostgres(home, reset, reportFailure) {
+  const active = new Set();
+  const waiting = new Map();
+  let stopped = false;
+
+  function drain() {
+    while (!stopped && active.size < channelLimit && waiting.size) {
+      const [socket, cancel] = waiting.entries().next().value;
+      cancel();
+      if (socket.destroyed) continue;
+      active.add(socket);
+      void forward(socket);
+    }
+  }
+
+  async function forward(socket) {
+    const release = () => {
+      active.delete(socket);
+      drain();
+    };
+    let channel;
+    try {
+      channel = await openChannel(home, callback => home.exec("postgresql", callback));
+    } catch {
+      active.delete(socket);
+      socket.destroy();
+      if (stopped) return;
+      // Do not tear down other borrowers, including the bot lease, because
+      // one exec request failed. No PostgreSQL bytes have been forwarded yet.
+      if (active.size === 0) {
+        reportFailure();
+        reset();
+      } else {
+        drain();
+      }
+      return;
+    }
+    channel.on("error", () => socket.destroy());
+    channel.once("close", () => {
+      socket.destroy();
+      release();
+    });
+    // ssh2 emits close only after the readable side has emitted end. A
+    // disappearing TCP consumer leaves it paused, permanently losing a slot.
+    // Drain any last bytes to /dev/null, never to the next socket.
+    const disconnect = () => {
+      channel.unpipe(socket);
+      channel.resume();
+      channel.destroy();
+    };
+    channel.stderr.resume();
+    if (stopped || socket.destroyed) {
+      disconnect();
+      return;
+    }
+    socket.once("close", disconnect);
+    socket.pipe(channel);
+    channel.pipe(socket);
+  }
+
+  return {
+    accept(socket) {
+      if (stopped || socket.destroyed || waiting.size >= waitingLimit) {
+        socket.destroy();
+        return;
+      }
+      const cancel = () => {
+        clearTimeout(timer);
+        socket.removeListener("close", cancel);
+        waiting.delete(socket);
+      };
+      // Expire before pg's five second connect timeout, with the socket
+      // still unpiped. Never re-send a query or a request body.
+      const timer = setTimeout(() => { cancel(); socket.destroy(); }, 4000);
+      socket.once("close", cancel);
+      waiting.set(socket, cancel);
+      drain();
+    },
+    stop() {
+      stopped = true;
+      for (const [socket, cancel] of waiting) {
+        cancel();
+        socket.destroy();
+      }
+      for (const socket of active) socket.destroy();
+    },
+  };
+}
+
 export async function startDatabaseBridge() {
   const jumpConfig = {
     ...credentials("SKM_DB_JUMP", "skm-admin-jump"),
@@ -74,10 +170,12 @@ export async function startDatabaseBridge() {
     const jump = new ssh2.Client();
     const home = new ssh2.Client();
     let closed = false;
+    let forwarding;
     const reset = () => {
       if (closed) return;
       closed = true;
       current = undefined;
+      forwarding?.stop();
       jump.end();
       home.end();
     };
@@ -94,7 +192,8 @@ export async function startDatabaseBridge() {
       home.once("error", reset);
       jump.once("end", reset);
       home.once("end", reset);
-      return { home, close: reset };
+      forwarding = forwardPostgres(home, reset, reportFailure);
+      return { accept: forwarding.accept, close: reset };
     } catch {
       jump.end();
       home.end();
@@ -112,22 +211,11 @@ export async function startDatabaseBridge() {
 
   const server = createServer(async socket => {
     socket.on("error", () => socket.destroy());
-    let connection;
     try {
-      connection = await databaseConnection();
-      const { home } = connection;
-      if (socket.destroyed) return;
-      const channel = await openChannel(home, callback => home.exec("postgresql", callback));
-      if (socket.destroyed) { channel.destroy(); return; }
-      channel.on("error", () => socket.destroy());
-      channel.once("close", () => socket.destroy());
-      socket.once("close", () => channel.destroy());
-      channel.stderr.resume();
-      socket.pipe(channel);
-      channel.pipe(socket);
+      const connection = await databaseConnection();
+      connection.accept(socket);
     } catch {
       reportFailure();
-      connection?.close();
       socket.destroy();
     }
   });

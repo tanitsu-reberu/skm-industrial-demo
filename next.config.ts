@@ -1,10 +1,25 @@
 import type { NextConfig } from "next";
+import { accessSync, constants, existsSync } from "node:fs";
+
+// The production container may mount .next read-only. Check at startup,
+// keeping Next's normal disk cache on hosts that can actually write to it.
+function canCacheImagesOnDisk() {
+  const parent = [".next/cache/images", ".next/cache", ".next"].find(existsSync);
+  if (!parent) return true;
+  try {
+    accessSync(parent, constants.W_OK | constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
+    ...(canCacheImagesOnDisk() ? {} : { maximumDiskCacheSize: 0 }),
     minimumCacheTTL: 31536000,
   },
   serverExternalPackages: ["@libsql/client", "pg", "ssh2"],

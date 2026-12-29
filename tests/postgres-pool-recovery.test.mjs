@@ -76,3 +76,28 @@ test('a lost query response is bounded, discarded and never automatically replay
   assert.equal(f.connections(),2);
   assert.equal(queries,2);
 });
+
+test('only the Timeweb loopback pools share the eight channel budget', async () => {
+  const url = 'postgresql://skm_site@127.0.0.1:15432/skm_site?sslmode=disable';
+  const web = createPostgresPool({host:'127.0.0.1',port:15432});
+  const bot = createTelegramStore({env:{POSTGRES_URL:url}});
+  const consoleStore = createTelegramStore({env:{POSTGRES_URL:url}});
+  const other = createPostgresPool({host:'127.0.0.1',port:5432,max:12});
+  const offsite = createPostgresPool({host:'example.invalid',port:15432,max:7});
+  const smaller = createPostgresPool({host:'127.0.0.1',port:15432,max:1});
+  const socket = createPostgresPool({connectionString:'/var/run/postgresql skm_site',max:6});
+  const local = createPostgresPool({connectionString:url+'&host=/var/run/postgresql',max:5});
+  try {
+    assert.equal(web.options.max, 4);
+    assert.equal(bot.pool.options.max, 2);
+    assert.equal(consoleStore.pool.options.max, 2);
+    assert.equal(other.options.max, 12);
+    assert.equal(offsite.options.max, 7);
+    assert.equal(smaller.options.max, 1);
+    assert.equal(socket.options.max, 6);
+    assert.equal(local.options.max, 5);
+  } finally {
+    await Promise.all([web.end(),bot.close(),consoleStore.close(),other.end(),offsite.end(),smaller.end(),
+      socket.end(),local.end()]);
+  }
+});
