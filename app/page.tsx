@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { websitePreview } from "@/lib/social-preview";
 import { ArrowRight } from "lucide-react";
 import { AnimatedSection } from "@/components/animated-section";
 import { ContactDialog } from "@/components/contact-dialog";
@@ -35,6 +36,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   openGraph: {
+    ...websitePreview,
     title: "Монтаж вентиляции и ремонт чиллеров в Москве | СКМ",
     description:
       "Монтаж и обслуживание вентиляции, чиллеров, фанкойлов и систем холодоснабжения в Москве и Московской области.",

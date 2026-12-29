@@ -49,6 +49,46 @@ test('the publisher is the same business as the contact page, with weekday offic
   assert.deepEqual(business.openingHoursSpecification.dayOfWeek,['Monday','Tuesday','Wednesday','Thursday','Friday']);
 });
 
+function checkPreview(meta, path, type = 'website') {
+  const og = meta.openGraph;
+  assert.equal(og?.url, path, path);
+  assert.equal(meta.alternates.canonical, path);
+  assert.equal(og.type, type, path);
+  assert.equal(og.title, meta.title, path);
+  assert.equal(og.siteName, siteConfig.shortName, path);
+  assert.equal(og.locale, 'ru_RU', path);
+  assert.ok(og.description?.trim() && og.images[0]?.url && og.images[0]?.alt, path);
+}
+
+test('each public entry point and document shares its own canonical URL and title', () => {
+  for (const path of ['/', '/services', '/contacts', '/polezno', '/politika', '/soglasie']) {
+    const { metadata } = load('app' + (path === '/' ? '' : path) + '/page.tsx');
+    checkPreview(metadata, path);
+  }
+});
+
+test('each service preview uses the specific service title and image', async t => {
+  const db = load('lib/services-db.ts');
+  t.mock.method(db, 'getPublicServiceBySlug', async slug => services.find(s => s.slug === slug) ?? null);
+  const { generateMetadata } = load('app/services/[slug]/page.tsx');
+  for (const { slug, image } of services) {
+    const meta = await generateMetadata({ params: Promise.resolve({ slug }) });
+    checkPreview(meta, '/services/' + slug);
+    assert.equal(meta.openGraph.images[0].url, image);
+  }
+  const missing = await generateMetadata({ params: Promise.resolve({ slug: 'no-such-service' }) });
+  assert.equal(missing.robots.index, false);
+});
+
+test('guides keep their article type and topic-specific previews', async () => {
+  const { generateMetadata } = load('app/polezno/[slug]/page.tsx');
+  for (const { slug, image } of articles) {
+    const meta = await generateMetadata({ params: Promise.resolve({ slug }) });
+    checkPreview(meta, '/polezno/' + slug, 'article');
+    assert.equal(meta.openGraph.images[0].url, image.url);
+  }
+});
+
 test('IndexNow proof matches its file name and is excluded from page analytics', () => {
   const keys = readdirSync('public').filter(name => /^[a-f0-9]{32}\.txt$/.test(name));
   assert.equal(keys.length, 1);

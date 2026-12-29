@@ -77,7 +77,12 @@ function adminFixture(user, hasAccess) {
 }
 
 test('contacts allows request-time nonce rendering rather than forcing empty headers', () => {
-  const page = load('app/contacts/page.tsx', { ...components, '@/lib/site-config': { siteConfig: { bankDetails: {} } } });
+  const config = { '@/lib/site-config': { siteConfig: { bankDetails: {}, shortName: 'СКМ' } } };
+  const page = load('app/contacts/page.tsx', {
+    ...components,
+    ...config,
+    '@/lib/social-preview': load('lib/social-preview.ts', config),
+  });
   assert.equal(page.dynamic, 'force-dynamic');
   assert.equal(page.revalidate, undefined);
 });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { websitePreview } from "@/lib/social-preview";
 import { ServiceFilter } from "@/components/service-filter";
 import { PageTransition } from "@/components/page-transition";
 import { TypewriterText } from "@/components/typewriter-text";
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
     canonical: "/services",
   },
   openGraph: {
+    ...websitePreview,
     title: "Вентиляция, чиллеры и фанкойлы в Москве — услуги СКМ",
     description:
       "Монтаж вентиляции, ремонт и обслуживание чиллеров и фанкойлов в Москве и Московской области для коммерческих объектов.",

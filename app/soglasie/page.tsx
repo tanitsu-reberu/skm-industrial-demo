@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { contactConsentPath } from "@/lib/privacy-policy";
+import { documentMetadata } from "@/lib/social-preview";
 import paragraphs from "./consent.json";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = documentMetadata(contactConsentPath, {
   title: "Согласие на обработку персональных данных | СКМ",
-  alternates: { canonical: "/soglasie" },
-};
+  description: "Согласие на обработку персональных данных при отправке заявки в ООО «СКМ». На странице можно прочитать текст согласия и скачать документ.",
+});
 
 export default function ContactConsentPage() {
   return (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { websitePreview } from "@/lib/social-preview";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { articles } from "@/lib/articles";
@@ -14,7 +15,8 @@ export const metadata: Metadata = {
   description,
   alternates: { canonical: "/polezno" },
   openGraph: {
-    title, description, url: "/polezno", siteName: "СКМ", locale: "ru_RU",
+    ...websitePreview,
+    title, description, url: "/polezno",
     images: [{ url: "/services/air-handling-unit-no-people.jpg", alt: "Вентиляционная установка" }],
   },
 };

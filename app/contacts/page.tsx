@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { websitePreview } from "@/lib/social-preview";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { PageTransition } from "@/components/page-transition";
 import { ContactDialog } from "@/components/contact-dialog";
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
   description: "Телефон, электронная почта, адрес и реквизиты ООО «Сервис Компрессорных Машин». Вентиляция и холодоснабжение в Москве и Московской области.",
   alternates: { canonical: "/contacts" },
   openGraph: {
+    ...websitePreview,
     title: "Контакты и реквизиты ООО «СКМ»", url: "/contacts",
     description: "Контакты СКМ: вентиляция и холодоснабжение в Москве и Московской области. Телефон, почта, адрес и реквизиты компании.",
     images: [{ url: "/logo.png", alt: "ООО СКМ" }],

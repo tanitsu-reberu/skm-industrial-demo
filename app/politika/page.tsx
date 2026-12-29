@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { PageTransition } from "@/components/page-transition";
 import { Badge } from "@/components/ui/badge";
-import { contactConsentPath, privacyPolicyFilePath, privacyPolicyMeta } from "@/lib/privacy-policy";
+import { contactConsentPath, privacyPolicyFilePath, privacyPolicyMeta, privacyPolicyPath } from "@/lib/privacy-policy";
+import { documentMetadata } from "@/lib/social-preview";
 import policy from "./policy.json";
 
-export const metadata: Metadata = {
-  title: privacyPolicyMeta.title,
-  description: privacyPolicyMeta.description,
-  alternates: { canonical: "/politika" },
-};
+export const metadata: Metadata = documentMetadata(privacyPolicyPath, privacyPolicyMeta);
 
 type PolicyBlock =
   | { kind: "heading" | "paragraph"; text: string }

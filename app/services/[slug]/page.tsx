@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { websitePreview } from "@/lib/social-preview";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, Clock3 } from "lucide-react";
 import { AnimatedSection } from "@/components/animated-section";
@@ -59,6 +60,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       canonical,
     },
     openGraph: {
+      ...websitePreview,
       title,
       description,
       url: `/services/${service.slug}`,
