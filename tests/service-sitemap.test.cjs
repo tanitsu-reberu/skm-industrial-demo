@@ -7,7 +7,7 @@ const test = require('node:test');
 const ts = require('typescript');
 const { load, root } = require('./module-loader.cjs');
 const { serviceContentModifiedAt, latestValidModifiedAt } = load('lib/service-content.ts');
-const editorial = '2026-12-12T00:00:00.000Z';
+const editorial = '2026-12-29T00:00:00.000Z';
 
 function sitemapWithLookup(getPublicServices) {
   const filename = path.join(root, 'app/sitemap.ts');
@@ -34,25 +34,25 @@ test('latest valid timestamp ignores invalid and absent inputs, preserving epoch
   assert.equal(latestValidModifiedAt(undefined, null, '', 'invalid'), undefined);
   assert.equal(latestValidModifiedAt('1970-01-01T00:00:00.000Z').getTime(), 0);
   assert.equal(latestValidModifiedAt('invalid', editorial).toISOString(), editorial);
-  assert.equal(latestValidModifiedAt(editorial, '2026-12-13T04:05:06Z').toISOString(), '2026-12-13T04:05:06.000Z');
+  assert.equal(latestValidModifiedAt(editorial, '2026-12-30T04:05:06Z').toISOString(), '2026-12-30T04:05:06.000Z');
 });
 
 test('sitemap selects real service dates without stamping custom services or other pages', async () => {
   const known = load('lib/services.ts').services.map(service => service.slug);
-  const fixtures = known.map((slug, index) => ({ slug, updatedAt: index === 0 ? '2026-12-13T04:05:06Z' : index === 1 ? 'invalid' : '2026-11-22T00:00:00Z' }));
+  const fixtures = known.map((slug, index) => ({ slug, updatedAt: index === 0 ? '2026-12-30T04:05:06Z' : index === 1 ? 'invalid' : '2026-11-22T00:00:00Z' }));
   fixtures.push({ slug: 'custom-valid', updatedAt: '2026-11-22T00:00:00Z' }, { slug: 'custom-invalid', updatedAt: 'invalid' }, { slug: 'constructor' });
   const result = await sitemapWithLookup(async () => fixtures)();
   for (const service of fixtures) {
     const entry = result.find(item => new URL(item.url).pathname === '/services/' + service.slug);
     assert(entry);
-    const expected = known.includes(service.slug) ? service.slug === known[0] ? '2026-12-13T04:05:06.000Z' : editorial
+    const expected = known.includes(service.slug) ? service.slug === known[0] ? '2026-12-30T04:05:06.000Z' : editorial
       : service.slug === 'custom-valid' ? '2026-11-22T00:00:00.000Z' : undefined;
     assert.equal(entry.lastModified?.toISOString(), expected, service.slug);
     assert.equal(Object.hasOwn(entry, 'lastModified'), expected !== undefined);
   }
   for (const entry of result.filter(item => !new URL(item.url).pathname.startsWith('/services/'))) {
     const article = load('lib/articles.ts').articles.find(item => new URL(entry.url).pathname === '/polezno/' + item.slug);
-    if (article) assert.equal(entry.lastModified.toISOString(), new Date(article.published).toISOString());
+    if (article) assert.equal(entry.lastModified.toISOString(), new Date(article.modified ?? article.published).toISOString());
     else assert.equal(Object.hasOwn(entry, 'lastModified'), false);
   }
 });

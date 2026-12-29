@@ -26,5 +26,6 @@ export function readAnalyticsConsent(raw: string | null, now = Date.now()) {
 
 // An allowlist excludes login, administration, Mini App, and unknown routes.
 export function analyticsPath(path: string) {
-  return /^\/(?:services(?:\/[a-z0-9-]+)?|contacts|politika)?$/.test(path) ? path : null;
+  // CMS service slugs can start with a digit. Article slugs are editorial.
+  return /^\/(?:services(?:\/[a-z0-9-]{1,128})?|polezno(?:\/[a-z][a-z0-9-]{0,127})?|contacts|politika)?$/.test(path) ? path : null;
 }

@@ -13,25 +13,28 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
   const article=getArticle((await params).slug);
   if(!article) return {title:"Материал не найден",robots:{index:false,follow:false}};
   return {title:article.title,description:article.description,alternates:{canonical:`/polezno/${article.slug}`},
-    openGraph:{type:"article",title:article.title,description:article.description,url:`/polezno/${article.slug}`,publishedTime:article.published},};
+    openGraph:{type:"article",title:article.title,description:article.description,url:`/polezno/${article.slug}`,publishedTime:article.published,modifiedTime:article.modified},};
 }
 
 export default async function UsefulArticle({params}:{params:Promise<{slug:string}>}) {
   const article=getArticle((await params).slug);
   if(!article) notFound();
   const services=(await getPublicServices()).filter(service=>article.serviceSlugs.includes(service.slug));
+  const date = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const breadcrumbs=[{label:"Главная",href:"/"},{label:"Полезные материалы",href:"/polezno"},{label:article.title}];
   const siteUrl=process.env.NEXT_PUBLIC_SITE_URL??"https://service-skm.ru";
   return <main className="skm-reading section-shell py-10 md:py-14">
     <JsonLd data={breadcrumbJsonLd(breadcrumbs)}/>
     <JsonLd data={{"@context":"https://schema.org","@type":"Article",headline:article.title,description:article.description,
-      datePublished:article.published,dateModified:article.published,inLanguage:"ru-RU",mainEntityOfPage:`${siteUrl}/polezno/${article.slug}`,
+      datePublished:article.published,dateModified:article.modified??article.published,inLanguage:"ru-RU",mainEntityOfPage:`${siteUrl}/polezno/${article.slug}`,
       author:{"@type":"Organization",name:siteConfig.companyName,url:siteUrl},publisher:{"@id":`${siteUrl}/#organization`}}}/>
     <Breadcrumbs items={breadcrumbs}/>
     <article className="mx-auto mt-6 max-w-4xl">
       <h1 className="hero-stagger font-display text-3xl font-semibold leading-tight sm:text-5xl">{article.title}</h1>
       <p className="hero-stagger mt-5 text-lg leading-8 text-muted">{article.description}</p>
-      <p className="hero-stagger mt-3 text-sm text-muted">Материал СКМ · <time dateTime={article.published}>2 декабря 2026</time></p>
+      <p className="hero-stagger mt-3 text-sm text-muted">Материал СКМ · <time dateTime={article.published}>{date.format(new Date(article.published))}</time>
+        {article.modified && <> · Обновлено <time dateTime={article.modified}>{date.format(new Date(article.modified))}</time></>}
+      </p>
       <nav data-no-snow="" aria-label="Содержание материала" className="hero-stagger mt-7 rounded-lg border border-border bg-card p-5">
         <p className="font-semibold">В этом материале</p>
         <ul className="mt-2 space-y-1">{article.sections.map((section,index)=><li key={section.title}><a href={`#part-${index+1}`} className="focus-ring inline-flex min-h-11 items-center text-muted underline underline-offset-4">{section.title}</a></li>)}</ul>
@@ -39,6 +42,22 @@ export default async function UsefulArticle({params}:{params:Promise<{slug:strin
       {article.sections.map((section,index)=><div key={section.title} id={`part-${index+1}`} className="reading-part mt-9 scroll-mt-24"><AnimatedSection className="!py-0">
         <h2 className="font-display text-2xl font-semibold leading-9">{section.title}</h2>
         {section.paragraphs.map(paragraph=><p key={paragraph} className="mt-4 text-base leading-8 text-muted">{paragraph}</p>)}
+        {section.readings && (
+          <table className="mt-5 w-full table-fixed text-left text-xs leading-5 tabular-nums sm:text-base">
+            <caption className="pb-3 text-left text-base font-semibold">Пример ведомости притока, м³/ч. Данные условные.</caption>
+            <thead className="border-b border-border text-muted">
+              <tr><th scope="col" className="w-[30%] pb-2">Зона</th><th scope="col" className="pb-2 text-right">Проект</th><th scope="col" className="pb-2 text-right">Замер</th><th scope="col" className="pb-2 text-right">Разница</th></tr>
+            </thead>
+            <tbody>{section.readings.map(({ area, design, measured }) => (
+              <tr key={area} className="border-b border-border">
+                <th scope="row" className="py-3 font-medium">{area}</th>
+                <td className="text-right">{design}</td>
+                <td className="text-right">{measured}</td>
+                <td className="text-right">{measured > design ? "+" : ""}{measured - design}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
         {section.items&&<ul className="mt-4 list-disc space-y-3 pl-5 text-base leading-8 text-muted">{section.items.map(item=><li key={item}>{item}</li>)}</ul>}
       </AnimatedSection></div>)}
       {services.length>0&&<AnimatedSection className="!py-0 mt-9 rounded-lg border border-border bg-card p-5" ariaLabel="Помощь по этой теме">

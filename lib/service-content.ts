@@ -169,9 +169,9 @@ export function serviceContent(slug: string): ServiceContent {
   return Object.hasOwn(content, slug) ? content[slug] : fallback;
 }
 
-// Actual edit date of the substantive editorial additions above.
+// Actual edit date of the service content, including customer guides and FAQs.
 export function serviceContentModifiedAt(slug: string): string | undefined {
-  return Object.hasOwn(content, slug) ? "2026-12-12T00:00:00.000Z" : undefined;
+  return Object.hasOwn(content, slug) ? "2026-12-29T00:00:00.000Z" : undefined;
 }
 
 export function latestValidModifiedAt(...values: (string | null | undefined)[]): Date | undefined {

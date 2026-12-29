@@ -33,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     },
     { url: `${baseUrl}/polezno`, changeFrequency: "monthly", priority: 0.6 },
-    ...articles.map(article => ({ url: `${baseUrl}/polezno/${article.slug}`, lastModified: new Date(article.published), changeFrequency: "monthly" as const, priority: 0.6 })),
+    ...articles.map(article => ({ url: `${baseUrl}/polezno/${article.slug}`, lastModified: new Date(article.modified ?? article.published), changeFrequency: "monthly" as const, priority: 0.6 })),
     {
       url: `${baseUrl}/politika`,
       changeFrequency: "yearly",

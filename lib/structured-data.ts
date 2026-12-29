@@ -63,6 +63,8 @@ export function serviceJsonLd(service: {
     "@type": "Service",
     name: service.title,
     description: service.shortDescription,
+    serviceType: service.title,
+    areaServed: ["Москва", "Московская область"],
     url: `${siteUrl}/services/${service.slug}`,
     image: new URL(service.image, siteUrl).href,
     provider: {

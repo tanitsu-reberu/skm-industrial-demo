@@ -79,8 +79,13 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   const guide = serviceGuide(service);
   const content = serviceContent(service.slug);
   const usefulArticles = articles.filter(article => article.serviceSlugs.includes(slug));
+  const preferred = guide.brief?.related ?? [];
+  const rank = (item: { slug: string; category: string }) => {
+    const index = preferred.indexOf(item.slug);
+    return index >= 0 ? index : preferred.length + Number(item.category !== service.category);
+  };
   const related = (await getPublicServices()).filter(item => item.slug !== slug)
-    .sort((a, b) => Number(b.category === service.category) - Number(a.category === service.category)).slice(0, 3);
+    .sort((a, b) => rank(a) - rank(b)).slice(0, 3);
 
   const breadcrumbItems = [
     { label: "Главная", href: "/" },
@@ -97,7 +102,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
           <Breadcrumbs items={breadcrumbItems} />
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
           <div className="skm-stagger-block group relative aspect-[16/11] overflow-hidden rounded-lg border border-border bg-card transition-colors duration-200 hover:border-primary/40" style={{ animationDelay: "70ms" }}>
             <Image
               src={service.image}
@@ -112,8 +117,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             <Badge className="absolute left-5 top-5 border-primary/40 bg-black/55 text-white backdrop-blur">{service.category}</Badge>
           </div>
 
-          <aside className="skm-stagger-block rounded-lg border border-border bg-card p-5 sm:p-6" style={{ animationDelay: "135ms" }}>
-            <h1 className="font-display text-3xl font-semibold leading-tight text-white sm:text-5xl">
+          <aside className="skm-stagger-block [container-type:inline-size] min-w-0 rounded-lg border border-border bg-card p-5 sm:p-6" style={{ animationDelay: "135ms" }}>
+            <h1 className="font-display text-[clamp(1.375rem,10cqi,1.875rem)] font-semibold leading-tight text-white [overflow-wrap:anywhere] sm:text-[clamp(1.875rem,10cqi,3rem)]">
               <TypewriterText text={service.title} delayMs={40} />
             </h1>
             <p className="skm-stagger-block mt-5 text-base leading-8 text-muted" style={{ animationDelay: "195ms" }}>{service.description}</p>
@@ -133,7 +138,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
             <div className="skm-stagger-block mt-6" style={{ animationDelay: "345ms" }}>
-              <CheckoutLauncher service={service} />
+              <CheckoutLauncher service={{ title: service.title }} action={guide.brief?.cta} />
             </div>
           </aside>
         </div>
@@ -192,6 +197,19 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             </div>
           </div>
         </AnimatedSection>
+        {guide.brief && (
+          <AnimatedSection className="mt-10 !py-0" ariaLabel={guide.brief.heading}>
+            <ServiceHeading text={guide.brief.heading} />
+            <dl className="mt-5 grid gap-4 md:grid-cols-3">
+              {guide.brief.rows.map(([label, explanation]) => (
+                <div key={label} className="min-w-0 rounded-lg border border-border bg-card p-5 sm:p-6">
+                  <dt className="font-display text-lg font-semibold leading-7 text-white">{label}</dt>
+                  <dd className="mt-2 text-base leading-7 text-muted">{explanation}</dd>
+                </div>
+              ))}
+            </dl>
+          </AnimatedSection>
+        )}
         <AnimatedSection className="mt-10 !py-0" ariaLabel="Выполнение и приёмка работ">
           <div className="grid gap-5 md:grid-cols-2">
             <div className="rounded-lg border border-border bg-card p-5 sm:p-6 md:col-span-2">
@@ -215,6 +233,11 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
         <AnimatedSection className="mt-10 !py-0" ariaLabel="Вопросы об услуге">
           <FaqSection key={service.slug} items={guide.faq} title="Вопросы об услуге" headingId="service-questions" embedded />
         </AnimatedSection>
+        {guide.brief && (
+          <div className="mt-6">
+            <CheckoutLauncher service={{ title: service.title }} action={guide.brief.cta} />
+          </div>
+        )}
         {related.length > 0 && (
           <AnimatedSection className="mt-10 !py-0" ariaLabel="Другие услуги">
             <ServiceHeading text="Другие услуги СКМ" />

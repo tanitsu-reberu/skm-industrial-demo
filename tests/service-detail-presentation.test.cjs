@@ -50,6 +50,17 @@ test('all twelve service pages keep readable SSR content, native FAQ fallback, p
     const text = html.replace(/<[^>]+>/g, '').replaceAll('&amp;', '&').replaceAll('&#x27;', "'").replaceAll('&quot;', '"');
     const guide = serviceGuide(service);
     const content = serviceContent(service.slug);
+    const brief = guide.brief;
+    assert.ok(brief, service.slug);
+    assert.equal(text.split(brief.cta).length - 1, 2, service.slug + ': two contact actions');
+    assert.equal(brief.rows.length, 3);
+    for (const value of [brief.heading, ...brief.rows.flat()]) assert(text.includes(value), service.slug + ': ' + value);
+    assert.equal(new Set(brief.related).size, 3);
+    for (const slug of brief.related) {
+      assert.notEqual(slug, service.slug);
+      assert(services.some(other => other.slug === slug), 'Unknown related service ' + slug);
+      assert(html.includes('href="/services/' + slug + '"'), service.slug + ': related ' + slug);
+    }
     for (const value of [service.title, service.description, ...service.included,
       ...guide.situations, ...guide.costFactors, guide.prepare, content.boundaries,
       ...content.sequence, ...content.acceptance, ...guide.faq.flatMap(item => [item.question, item.answer])]) {
@@ -69,5 +80,29 @@ test('all twelve service pages keep readable SSR content, native FAQ fallback, p
     assert(!/<a\b[^>]*>[^]*?<a\b/.test(html.split('</a>')[0]), 'No nested anchor in first link');
     const metadata = await fixture.exports.generateMetadata({ params: Promise.resolve({ slug: service.slug }) });
     assert.equal(metadata.alternates.canonical, '/services/' + service.slug);
+    const schema = load('lib/structured-data.ts').serviceJsonLd(service);
+    assert.equal(schema.serviceType, service.title);
+    assert.deepEqual(schema.areaServed, ['Москва', 'Московская область']);
   }
+});
+
+test('each of the twelve services has its own questions and there is a safe fallback for new catalogue entries', () => {
+  const faqs = services.flatMap(service => serviceGuide(service).faq);
+  assert.equal(faqs.length, 36);
+  for (const field of ['question', 'answer']) assert.equal(new Set(faqs.map(item => item[field])).size, 36);
+  for (const slug of ['new-service', 'constructor', '__proto__']) {
+    const guide = serviceGuide({...services[0],slug});
+    assert.equal(guide.brief, undefined);
+    assert.equal(guide.faq.length, 2);
+    assert(guide.faq[0].answer.includes(services[0].included[0]));
+  }
+});
+
+test('air balance worked example keeps the total flow and explains opposite room deviations', () => {
+  const article = articles.find(item => item.slug === 'ventilyaciya-slabo-tyanet');
+  assert(article.modified > article.published);
+  const readings = article.sections.find(s => s.readings).readings;
+  assert.equal(readings.reduce((sum,r) => sum + r.design, 0), 500);
+  assert.equal(readings.reduce((sum,r) => sum + r.measured, 0), 500);
+  assert.deepEqual(readings.map(r => r.measured - r.design), [-90,90]);
 });
