@@ -15,6 +15,32 @@
   content: "→"; margin-left: auto; padding-left: .5rem; color: #ff686c;
 }
 .skm-reading nav.hero-stagger a:is(:hover,:focus-visible) { color: white }
+@media (max-width: 639px) {
+  .skm-reading > h1 { font-size: clamp(1.5rem, 9vw, 1.875rem) }
+}
+/* On heavily zoomed screens keep the chapter number and arrow intact.
+   Only the reading area needs emergency breaks in long Russian words. */
+@media (max-width: 319px) {
+  .skm-reading {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: 9 4 4;
+  }
+  .skm-reading h1 {
+    font-size: 1.5rem;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  .skm-reading nav.hero-stagger { padding-inline: .75rem }
+  .skm-reading nav.hero-stagger a { gap: .5rem }
+  .skm-reading nav.hero-stagger a::before,
+  .skm-reading nav.hero-stagger a::after {
+    flex: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .skm-reading nav.hero-stagger a::after { padding-left: 0 }
+}
 .skm-reading .reading-part h2::before {
   content:""; display:block; height:2px; width:2.5rem; margin-bottom:.75rem;
   background:var(--primary,#e10817); transform-origin:left;

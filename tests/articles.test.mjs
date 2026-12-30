@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {articles,getArticle} from '../lib/articles.ts';
 
@@ -13,4 +14,15 @@ test('topics have distinct canonical slugs, substantial useful sections and mode
 
 test('unknown and reserved slugs never resolve to an article',()=>{
  for(const slug of ['constructor','__proto__','not-a-topic','chiller-ne-ohlazhdaet/extra'])assert.equal(getArticle(slug),undefined);
+});
+
+test('long article words wrap on zoomed layouts while chapter numbers and tap targets stay intact',()=>{
+ const css=readFileSync(new URL('../app/polezno/reading.css',import.meta.url),'utf8');
+ const narrow=css.split('@media (max-width: 319px) {')[1]?.split('\n}')[0];
+ assert.match(narrow,/\.skm-reading\s*\{[^}]*overflow-wrap:\s*anywhere/);
+ assert.match(narrow,/hyphens:\s*auto/);
+ assert.match(narrow,/a::before,\s*\.skm-reading nav\.hero-stagger a::after\s*\{[^}]*white-space:\s*nowrap/);
+ assert.doesNotMatch(narrow,/overflow:\s*hidden|word-break:\s*break-all/);
+ const source=readFileSync(new URL('../app/polezno/[slug]/page.tsx',import.meta.url),'utf8');
+ assert.match(source,/<a href=\{.#[^>]*min-h-11/);
 });

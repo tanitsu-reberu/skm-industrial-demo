@@ -157,3 +157,89 @@ test('old API401 cannot disable an already committed new encrypted token generat
  }})});
  const current=(await f.pool.query('SELECT * FROM telegram_config')).rows[0];assert.equal(current.verified,true);assert.equal(current.enabled,true);assert.equal(current.token_generation,'2');assert.equal(closes,1);
 });
+
+test('a failed long poll recovers with a bounded wait, checks updates before sending and drains a queued lead once',{timeout:14000},async t=>{
+ const f=await fixture(t);if(!f)return;
+ const id=await f.contact();
+ const controller=new AbortController(),polls=[],delays=[],sent=[],pending=[],phases=[];
+ t.after(()=>controller.abort());
+ await runTelegramWorker(f.store,{signal:controller.signal,sleep:async delay=>{
+  delays.push(delay);
+  const event=(await f.pool.query('SELECT state,attempts FROM telegram_outbox WHERE contact_id=$1',[id])).rows[0];
+  pending.push([event?.state,Number(event?.attempts)]);
+  if(delays.length>3)controller.abort();
+ },apiFactory:()=>({close(){},async call(method,payload){
+  if(method==='getUpdates'){
+   polls.push(payload.timeout);
+   phases.push((await f.pool.query('SELECT degraded_code FROM telegram_worker_state WHERE singleton')).rows[0].degraded_code);
+   if(polls.length===1)throw new BotApiError('TELEGRAM_UNAVAILABLE',null,'API_TIMEOUT');
+   if(polls.length===2)throw new BotApiError('TELEGRAM_UNAVAILABLE',null,'TRANSPORT_UNAVAILABLE');
+   if(polls.length>=5){controller.abort();throw new Error('test complete');}
+   return [];
+  }
+  if(method==='sendMessage'){sent.push(polls.length);return {message_id:77,chat:{id:9}};}
+  return true;
+ }})});
+ assert.deepEqual(pending,[['pending',0],['pending',0]]);
+ assert.deepEqual(delays,[2000,4000]);
+ assert.deepEqual(sent,[3]);
+ assert.deepEqual(phases,[null,'API_TIMEOUT','TRANSPORT_UNAVAILABLE',null,null]);
+ assert.deepEqual(polls,[25,3,3,10,25]);
+ const result=(await f.pool.query('SELECT state,attempts FROM telegram_outbox WHERE contact_id=$1',[id])).rows;
+ assert.deepEqual(result.map(e=>[e.state,Number(e.attempts)]),[['done',1]]);
+});
+
+test('retry-after and competing pollers retain the ordinary read window and do not release notifications',{timeout:14000},async t=>{
+ const f=await fixture(t);if(!f)return;
+ const id=await f.contact();
+ const controller=new AbortController(),delays=[],polls=[],sent=[];
+ t.after(()=>controller.abort());
+ await runTelegramWorker(f.store,{signal:controller.signal,sleep:async delay=>{
+  delays.push(delay);if(delays.length>2)controller.abort();
+ },apiFactory:()=>({close(){},async call(method,payload){
+  if(method==='getUpdates'){
+   polls.push(payload.timeout);
+   if(polls.length===1)throw new BotApiError('TELEGRAM_RATE_LIMITED',75);
+   if(polls.length===2)throw new BotApiError('TELEGRAM_UNAVAILABLE',null,'POLL_CONFLICT');
+   controller.abort();throw new Error('test complete');
+  }
+  if(method==='sendMessage')sent.push(true);
+  return true;
+ }})});
+ assert.deepEqual(polls,[25,25,25]);
+ assert.deepEqual(delays,[75000,4000]);
+ assert.deepEqual(sent,[]);
+ const result=(await f.pool.query('SELECT state,attempts FROM telegram_outbox WHERE contact_id=$1',[id])).rows;
+ assert.deepEqual(result.map(e=>[e.state,Number(e.attempts)]),[['pending',0]]);
+});
+
+test('a logout read on recovery takes effect before a pending lead is delivered',{timeout:14000},async t=>{
+ const f=await fixture(t);if(!f)return;
+ const id=await f.contact();
+ const controller=new AbortController(),sent=[],polls=[],delays=[];
+ t.after(()=>controller.abort());
+ await runTelegramWorker(f.store,{signal:controller.signal,sleep:async delay=>{
+  delays.push(delay);if(delays.length>1)controller.abort();
+ },apiFactory:()=>({close(){},async call(method,payload){
+  if(method==='getUpdates'){
+   polls.push([payload.timeout,payload.offset]);
+   if(polls.length===1)throw new BotApiError('TELEGRAM_UNAVAILABLE',null,'API_TIMEOUT');
+   if(polls.length===2)return [{update_id:111,message:{message_id:12,from:{id:9},chat:{id:9,type:'private'},text:'/logout'}}];
+   controller.abort();throw new Error('test complete');
+  }
+  if(method==='sendMessage'){
+   sent.push(payload.text);
+   return {message_id:80+sent.length,chat:{id:9}};
+  }
+  return true;
+ }})});
+ assert.deepEqual(delays,[2000]);
+ assert.deepEqual(polls.map(row=>row[0]),[25,3,10]);
+ assert.equal(polls[2][1],112);
+ assert.equal(sent.length,2);
+ assert.match(sent[0],/завершён/);
+ assert.match(sent[1],/\/login/);
+ assert.doesNotMatch(sent[1],/Synthetic|@fixture|70000000000/);
+ const result=(await f.pool.query('SELECT state,attempts FROM telegram_outbox WHERE contact_id=$1',[id])).rows;
+ assert.deepEqual(result.map(e=>[e.state,Number(e.attempts)]),[['done',1]]);
+});
